@@ -1,0 +1,14 @@
+config:
+  name: Health endpoint check
+  base_url: https://httpbin.org
+  variables:
+    expected_status: 200
+
+teststeps:
+  - name: Health endpoint responds successfully
+    request:
+      method: GET
+      url: /status/200
+      timeout: 5
+    validate:
+      - eq: [status_code, 200]

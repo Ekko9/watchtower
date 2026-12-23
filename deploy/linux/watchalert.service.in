@@ -1,0 +1,23 @@
+[Unit]
+Description=Watchtower monitoring
+After=network-online.target mysqld.service
+Wants=network-online.target
+
+[Service]
+User=watchalert
+Group=watchalert
+WorkingDirectory=/opt/watch/python
+Environment=PYTHONUTF8=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+EnvironmentFile=/opt/watch/watchtower.env
+ExecStart=/opt/watch/python/runtime/bin/python3.12 -m uvicorn entry:app --host $WATCH_BIND --port $WATCH_PORT --workers 1 --no-proxy-headers --no-access-log
+Restart=on-failure
+RestartSec=5
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=full
+NoNewPrivileges=true
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

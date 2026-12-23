@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+umask 077
+if [[ "$#" == 1 && "$1" == "--help" ]]; then
+    echo 'Watchtower Linux x86_64'
+    echo '交互安装    sudo bash watchtower-linux-x86_64.run'
+    echo '离线自检    bash watchtower-linux-x86_64.run --check'
+    echo '升级        sudo bash watchtower-linux-x86_64.run --upgrade'
+    echo '参数        --db sqlite|mysql --allow 管理机IPv4或CIDR --port 8080 --prometheus URL|off'
+    echo '无交互安装  sudo bash watchtower-linux-x86_64.run --yes --db sqlite --allow 127.0.0.1'
+    exit 0
+fi
+if [[ "$#" != 1 || "$1" != "--check" ]]; then
+    [[ $EUID == 0 ]] || { echo '请使用 sudo bash 或 root 执行安装'; exit 1; }
+fi
+bundle=$(mktemp -d /var/tmp/watch-bundle.XXXXXXXX)
+trap 'rm -rf -- "$bundle"' EXIT
+echo '解包并校验离线安装文件…'
+tail -n +@@PAYLOAD_LINE@@ -- "$0" > "$bundle/release.tar.gz"
+(cd "$bundle" && printf '%s  release.tar.gz\n' '@@DIGEST@@' | sha256sum -c --quiet -)
+tar --no-same-owner -xzf "$bundle/release.tar.gz" -C "$bundle"
+bash "$bundle/watchtower-linux-x86_64/install.sh" "$@"
+exit 0

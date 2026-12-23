@@ -1,0 +1,196 @@
+/* One application-wide theme. The light palette is the default and matches
+   the service probe pages. The header control switches every view together. */
+:root {
+  color-scheme: light;
+  --wt-bg: #f3f6fa;
+  --wt-surface: #fff;
+  --wt-soft: #f7f9fc;
+  --wt-hover: #eef4fa;
+  --wt-text: #16293f;
+  --wt-secondary: #435a72;
+  --wt-muted: #5c7088;
+  --wt-border: #dce4ed;
+  --wt-accent: #087961;
+  --wt-tint: #e3f6ef;
+  --wt-blue: #235fa6;
+  --wt-danger: #bc3548;
+  --wt-warn: #94540c;
+}
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --wt-bg: #0b1420;
+  --wt-surface: #111d2b;
+  --wt-soft: #152336;
+  --wt-hover: #1a2c41;
+  --wt-text: #e8f0fa;
+  --wt-secondary: #c1d0e0;
+  --wt-muted: #9aacc0;
+  --wt-border: #2a3c51;
+  --wt-accent: #59d9b2;
+  --wt-tint: #15362f;
+  --wt-blue: #8fc4ff;
+  --wt-danger: #ff929a;
+  --wt-warn: #f2c47d;
+}
+
+/* Shared shell. Page navigation never changes the active palette. */
+:root {
+  --bg:var(--wt-bg); --paper:var(--wt-surface); --ink:var(--wt-text);
+  --muted:var(--wt-muted); --line:var(--wt-border);
+  --wt-control:#adbdce; --wt-switch:#adbccd;
+  --wt-danger-bg:color-mix(in srgb,var(--wt-danger) 10%,var(--wt-surface));
+  --wt-warn-bg:color-mix(in srgb,var(--wt-warn) 10%,var(--wt-surface));
+  --wt-blue-bg:color-mix(in srgb,var(--wt-blue) 10%,var(--wt-surface));
+  --wt-focus:color-mix(in srgb,var(--wt-accent) 18%,transparent);
+  --wt-backdrop:rgb(22 41 63 / 34%);
+  --wt-green:#087961;
+  --shadow:0 5px 16px rgb(22 41 63 / 5%);
+  --aqua:var(--wt-accent); --soft:var(--wt-muted); --edge:var(--wt-border);
+}
+html[data-theme="dark"] {
+  --wt-control:#425874; --wt-switch:#43566e; --wt-backdrop:rgb(3 8 14 / 72%);
+  --shadow:0 8px 28px rgb(0 0 0 / 13%);
+}
+body {background:var(--wt-bg);color:var(--wt-text)}
+.sidebar,.topbar,.top-button,.mobile-menu {
+  background:var(--wt-surface);border-color:var(--wt-border);color:var(--wt-text)
+}
+.topbar {height:56px;padding:0 clamp(18px,2vw,38px)}
+.top-actions {gap:9px}
+.crumb,.top-date {color:var(--wt-muted);font-size:12px}
+.crumb span,.profile-name,.workspace-name {color:var(--wt-text)}
+.brand {gap:9px;padding:0 4px}
+.brand-name {font-size:15px;letter-spacing:.065em}
+.brand-sub {font-size:7.5px;letter-spacing:.16em}
+.brand-mark {flex:none;background:linear-gradient(145deg,#1cba92,#087867);box-shadow:none}
+.brand-sub,.nav-label,.profile-role,.workspace-label,.help-text,.nav a,.top-button,.mobile-menu {color:var(--wt-muted)}
+.nav a {color:var(--wt-secondary);font-size:14px;transition:background-color .12s}
+.nav a:hover,.top-button:hover,.mobile-menu:hover {background:var(--wt-hover);color:var(--wt-text)}
+.nav a.active {background:var(--wt-tint);color:var(--wt-accent);box-shadow:inset 3px 0 0 var(--wt-accent)}
+.workspace-dot {background:var(--wt-accent);box-shadow:0 0 0 4px var(--wt-tint)}
+.side-help {background:linear-gradient(125deg,var(--wt-tint),var(--wt-soft));border-color:var(--wt-border)}
+.help-link,.help-kicker,.table-link,.case-link,.eyebrow {color:var(--wt-accent)}
+.help-text,.help-link,.help-kicker,.profile-role,.workspace-label {font-size:11px}
+.avatar,.ic-blue {background:var(--wt-blue-bg);color:var(--wt-blue)}
+.nav-badge,.pill-bad {background:var(--wt-danger-bg);color:var(--wt-danger)}
+.notify-dot {border-color:var(--wt-surface)}
+.theme-toggle {
+  display:flex;align-items:center;gap:2px;background:var(--wt-soft);
+  padding:3px;border:1px solid var(--wt-border);border-radius:10px;
+}
+.theme-toggle button {
+  display:flex;align-items:center;justify-content:center;gap:5px;
+  border:0;border-radius:6px;color:var(--wt-secondary);font-size:12px;
+  height:26px;padding:0 9px;background:transparent;
+}
+.theme-toggle button:hover {color:var(--wt-accent);background:var(--wt-hover)}
+.theme-toggle button[aria-pressed="true"] {
+  background:var(--wt-surface);color:var(--wt-accent);font-weight:700;
+  box-shadow:0 1px 4px rgb(14 36 63 / 15%);
+}
+.theme-toggle svg {width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.topbar button:focus-visible,.button:focus-visible,.switch:focus-visible {outline:2px solid var(--wt-accent);outline-offset:2px}
+.skeleton {background:linear-gradient(90deg,var(--wt-soft),var(--wt-surface),var(--wt-soft));background-size:200% 100%}
+
+/* Shared lists, forms and dialogs. Page-specific controls retain their own states. */
+.content {padding:clamp(18px,1.8vw,38px) clamp(18px,2vw,42px) 40px}
+.page-head {gap:14px;flex-wrap:wrap}
+.page-head>div {min-width:0;overflow-wrap:anywhere}
+.page-title {font-size:clamp(23px,2vw,28px);letter-spacing:0}
+.page-subtitle,.panel-caption,.helper-note,.field-hint,.setting-info span,.settings-card>p,
+.stat-label,.stat-foot,.name-sub,.case-info small,.case-note,.case-timeout-note,.banner-copy,
+.modal .helper-note,.modal .field-hint {color:var(--wt-muted);line-height:1.65}
+.page-subtitle,.panel-caption,.field-hint,.helper-note,.settings-card>p,.setting-info span,
+.stat-label,.name-sub,.stat-foot,.table-link,.status-line,.banner-title,.banner-copy {font-size:12px}
+.panel .table-link,.settings-card .table-link {display:inline-block;margin-top:9px;font-weight:650}
+.settings-card h3 {font-size:16px}
+.setting-info {border-color:var(--wt-border)}
+.setting-info b,.name-main,.case-link,.field label,.case-fields label,.case-info {font-size:13px}
+.name-main,.banner-title,.field label,.case-fields label,.route-picker legend {color:var(--wt-text)}
+table.data th {background:var(--wt-soft);color:var(--wt-muted)}
+table.data td,.mono,.pages,.mw-pager,.route-picker label,.log-detail {color:var(--wt-secondary);border-color:var(--wt-border)}
+table.data td {font-size:13px}
+table.data tbody tr:hover {background:var(--wt-soft)}
+.mono,.pill,.tag,.manager-panel .tag {font-size:12px}
+.empty-table {color:var(--wt-muted)!important}
+.tag {background:var(--wt-hover);color:var(--wt-secondary)}
+:is(.ic-green,.tag-green,.pill-ok) {background:var(--wt-tint);color:var(--wt-accent)}
+:is(.ic-amber,.pill-demo,.pill-warn,.tag-amber) {background:var(--wt-warn-bg);color:var(--wt-warn)}
+.ic-violet {background:var(--wt-blue-bg);color:var(--wt-blue)}
+.fault {color:var(--wt-danger)!important}
+.case-error,.status-line.error {color:var(--wt-danger)}
+.stat-up,.status-line.good,.helper-note b,.route-hint,.route-options small.active {color:var(--wt-accent)}
+.route-hint.warn {color:var(--wt-warn)}
+.route-options small {color:var(--wt-muted);font-size:11px}
+.route-options label:has(:checked) {background:var(--wt-tint);border-color:var(--wt-accent)}
+.switch,.case-enable i {background:var(--wt-switch)}
+.switch.on,.switch[aria-pressed=true],.case-enable input:checked+i,.case-box h3:before {background:var(--wt-green)}
+.case-enable input:checked~span:after {color:var(--wt-accent)}
+.banner,.helper-note {background:var(--wt-soft);border-color:var(--wt-border)}
+.button,.modal-close {
+  color:var(--wt-secondary);background:var(--wt-surface);border-color:var(--wt-border);font-size:13px
+}
+.button-small {font-size:12px}
+.button:hover:not(:disabled),.modal-close:hover {background:var(--wt-hover);border-color:var(--wt-control)}
+.button-soft {background:var(--wt-tint);color:var(--wt-accent)}
+.button-danger {color:var(--wt-danger)}
+.button-primary,.button.rule-new-button {
+  background:var(--wt-green);border-color:var(--wt-green);color:#fff;box-shadow:var(--shadow)
+}
+.button-primary:hover:not(:disabled),.button.rule-new-button:hover {background:#05634f;border-color:#05634f;color:#fff}
+#confirmDelete {color:white;background:#b43144;border-color:#b43144}
+#confirmDelete:hover {background:#992436}
+.modal-backdrop {background:var(--wt-backdrop)}
+.modal,.modal-head,.modal-foot {background:var(--wt-surface);color:var(--wt-text)}
+.modal {border:1px solid var(--wt-border)}
+.field,.form-grid,.case-fields {min-width:0}
+.field input,.field textarea,.field select,.case-fields input:not([type=checkbox]),
+.case-fields select,.search,.pages select {
+  background:var(--wt-surface);border-color:var(--wt-control);color:var(--wt-text);font-size:13px
+}
+::placeholder {color:var(--wt-muted);opacity:1}
+.search:focus,input:focus,textarea:focus,select:focus {
+  border-color:var(--wt-accent)!important;box-shadow:0 0 0 3px var(--wt-focus)
+}
+.case-fields+h3 {border-color:var(--wt-border)}
+.case-code {background:var(--wt-surface);border:1px solid var(--wt-border);color:var(--wt-text)}
+.code-top,#lineNos {background:var(--wt-soft);color:var(--wt-muted)}
+.code-top {border-bottom:1px solid var(--wt-border);color:var(--wt-text)}
+.code-top strong,#yamlText span {color:var(--wt-accent)}
+.code-top span,.card .mw-instances span:last-child {color:var(--wt-muted)}
+#yamlText:focus {box-shadow:inset 0 0 0 1px var(--wt-accent)}
+#lineNos {border-right:1px solid var(--wt-border)}
+.card .mw-instances summary {color:var(--wt-accent)}
+.card .mw-instances div {border-color:var(--wt-border)}
+.toast {background:var(--wt-surface);color:var(--wt-text);border:1px solid var(--wt-border)}
+.toast.ok:before {color:var(--wt-accent)}
+.toast.bad {background:var(--wt-danger-bg);color:var(--wt-danger)}
+.toast-wrap {max-width:calc(100vw - 32px)}
+.toast {max-width:100%;overflow-wrap:anywhere}
+
+@media (max-width:900px) {
+  .top-date,.theme-toggle span {display:none}
+  .theme-toggle button {height:28px;width:31px;padding:0}
+  .top-actions {gap:6px}
+}
+@media (max-width:760px) {
+  .topbar {padding:0 12px}
+  .topbar .avatar {display:none}
+  .mobile-menu {margin-right:8px;flex:none}
+  .top-left,.crumb {min-width:0}
+  .crumb {font-size:0}
+  .crumb span {display:block;font-size:13px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+  .content {padding:18px 14px}
+  .head-actions {flex-wrap:wrap;gap:6px}
+  .manager-panel .toolbar {min-width:0;align-items:center;padding:10px;gap:6px}
+  .toolbar .search {min-width:120px;flex:1}
+  .stat-value {font-size:26px}
+  .page-head {align-items:stretch;flex-direction:column}
+  .page-subtitle {font-size:12px}
+  .settings-grid {grid-template-columns:minmax(0,1fr)}
+  .case-fields input[type=time] {max-width:100%}
+  .pages {justify-content:center}
+  .pages .button {padding:0 6px}
+  .toast-wrap {right:16px}
+  .case-code .code-top {padding:12px}
+}

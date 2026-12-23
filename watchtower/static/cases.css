@@ -1,0 +1,42 @@
+.case-box{padding:22px 24px;margin:0 0 16px;font-size:13px;overflow-wrap:anywhere}
+.case-box h3{font-size:15px;margin:0 0 18px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.case-box h3:before{content:"";width:4px;height:14px;background:#4ca37d;border-radius:3px}
+.case-fields+h3{margin-top:24px;padding-top:22px;border-top:1px solid #edf0f1}
+.case-info,.case-fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}
+.case-info small,.case-note{font-size:12px;color:#788194;font-weight:400}
+.case-info small{display:block;margin-bottom:7px}
+.case-info>div{font-variant-numeric:tabular-nums}
+.case-info .switch{vertical-align:middle;margin-right:5px}
+.case-scroll{overflow-x:auto}.case-scroll table.data{min-width:940px}
+.case-link{padding:0;background:transparent;border:none;font-size:13px;font-weight:600;color:#296f5b;cursor:pointer;text-align:left;max-width:260px;white-space:normal;overflow-wrap:anywhere}
+.case-link:hover{text-decoration:underline}
+.case-tabs{display:flex;gap:10px;margin:16px 0}
+.case-fields label{font-size:12px;font-weight:500;color:#596173;display:grid;gap:8px;min-width:0}
+.case-fields input:not([type=checkbox]),.case-fields select{height:38px;width:100%;min-width:0;border:1px solid #dfe4ea;border-radius:8px;padding:0 11px;font-size:13px;color:#253044;background:white}
+.case-fields input:focus,.case-fields select:focus{outline:2px solid #75c7a7}
+.case-interval,.case-enable{display:flex;gap:10px;align-items:center;height:38px}
+.case-interval select{max-width:85px}
+.case-enable{cursor:pointer;position:relative;width:fit-content}
+.case-enable input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.case-enable i{width:36px;height:20px;border-radius:18px;background:#c4cbd2;padding:3px}
+.case-enable i:before{content:"";display:block;width:14px;height:14px;border-radius:50%;background:white}
+.case-enable input:focus-visible+i{outline:2px solid #127953}
+.case-enable input:checked+i{background:#38a576}
+.case-enable input:checked+i:before{transform:translateX(16px)}
+.case-enable span:after{content:"已禁用"}.case-enable input:checked~span:after{content:"已启用";color:#298260}
+.case-code{border-radius:14px;overflow:hidden;color:#d6e6f1;background:#141e2c;margin-bottom:16px}
+.code-top{padding:14px 20px;background:#1d2a3d;font-size:13px}.code-top strong{font:600 13px monospace;color:#74dfc3}
+.code-top span{float:right;color:#a7b8c9;font-size:12px}
+.code-grid{display:grid;grid-template-columns:55px minmax(0,1fr)}
+.code-grid pre,.code-grid textarea{font:14px/24px Consolas,"Microsoft YaHei",monospace;padding:16px;margin:0;white-space:pre;border:0;outline:none;overflow:auto;height:clamp(310px,40vh,600px);color:inherit;background:transparent;resize:none}
+#yamlText:focus{box-shadow:inset 0 0 0 1px #6aaf9d}
+#yamlText span{color:#7bdfc3}
+#lineNos{color:#76889f;background:#111a26;text-align:right;overflow:hidden;padding-right:10px;user-select:none}
+.case-timeout-note{align-self:center;line-height:1.7;color:#596173;font-size:12px}
+.case-error{color:#bb3847;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65}
+#caseRuns td:last-child{white-space:pre-wrap;overflow-wrap:anywhere;max-width:480px}
+[data-case=list]{margin-bottom:16px}
+#caseRuns{min-height:100px}
+#caseForm .route-picker{margin:0;min-width:0}
+@media(max-width:1050px){.case-fields,.case-info{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){.case-fields,.case-info{grid-template-columns:minmax(0,1fr);gap:14px}.case-box{padding:16px}.head-actions{flex-wrap:wrap}.case-note{display:none}.code-grid{grid-template-columns:38px minmax(0,1fr)}}

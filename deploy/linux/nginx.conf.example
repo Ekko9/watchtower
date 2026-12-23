@@ -1,0 +1,16 @@
+# Optional: install with local-only access on 18082, then adjust the addresses below.
+server {
+    listen 8080;
+    server_name 203.0.113.10;
+    allow 198.51.100.20;
+    deny all;
+    if ($host != "203.0.113.10") { return 403; }
+    if ($http_origin !~ "^(http://203\.0\.113\.10:8080)?$") { return 403; }
+    add_header X-Frame-Options DENY always;
+    location / {
+        proxy_pass http://127.0.0.1:18082;
+        proxy_set_header Host 127.0.0.1:18082;
+        proxy_set_header Origin "";
+        proxy_read_timeout 90s;
+    }
+}

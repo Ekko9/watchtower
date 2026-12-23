@@ -1,0 +1,21 @@
+[Unit]
+Description=Watchtower Python
+After=network-online.target mysqld.service
+Wants=network-online.target
+[Service]
+WorkingDirectory=/opt/watch/python
+User=watchalert
+Group=watchalert
+Environment=WATCH_MYSQL_FILE=/opt/watch/mysql.json
+Environment=PYTHONUTF8=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/watch/.venv/bin/python -m uvicorn watchtower.main:app --host 127.0.0.1 --port 18082 --workers 1 --no-access-log
+Restart=on-failure
+RestartSec=5
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=full
+NoNewPrivileges=true
+UMask=0077
+[Install]
+WantedBy=multi-user.target

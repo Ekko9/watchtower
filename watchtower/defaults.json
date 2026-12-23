@@ -1,0 +1,223 @@
+{
+  "channel": [
+    {
+      "name": "钉钉自定义机器人",
+      "type": "webhook",
+      "url": "",
+      "secret": "",
+      "authHeader": "",
+      "payloadTemplate": "{\"msgtype\":\"text\",\"text\":{\"content\":\"{{headline}}\\n{{details}}\"}}",
+      "enabled": false,
+      "description": "填写钉钉机器人 Webhook。启用加签时，同时填写机器人的加签密钥。",
+      "id": "dingtalk",
+      "messageStyle": "详细告警",
+      "messageTitleTemplate": "{headline}",
+      "messageBodyTemplate": "{details}"
+    },
+    {
+      "name": "邮件通知 API 模板",
+      "type": "http",
+      "url": "",
+      "secret": "",
+      "authHeader": "",
+      "payloadTemplate": "{\"to\":\"{{recipient}}\",\"subject\":\"[Watchtower] {{headline}}\",\"text\":\"{{details}}\"}",
+      "enabled": false,
+      "description": "填写邮件网关地址和收件邮箱。按网关要求调整鉴权方式和 JSON 字段。",
+      "id": "email",
+      "messageStyle": "详细告警",
+      "messageTitleTemplate": "{headline}",
+      "messageBodyTemplate": "{details}"
+    },
+    {
+      "name": "飞书自定义机器人",
+      "type": "webhook",
+      "url": "",
+      "secret": "",
+      "authHeader": "",
+      "payloadTemplate": "{\"msg_type\":\"text\",\"content\":{\"text\":\"{{headline}}\\n{{details}}\"}}",
+      "enabled": false,
+      "description": "填写飞书群自定义机器人的 Webhook。如已启用签名校验，请填写签名密钥。",
+      "id": "feishu",
+      "messageStyle": "详细告警",
+      "messageTitleTemplate": "{headline}",
+      "messageBodyTemplate": "{details}"
+    },
+    {
+      "name": "短信服务 API 模板",
+      "type": "http",
+      "url": "",
+      "secret": "",
+      "authHeader": "",
+      "payloadTemplate": "{\"phone\":\"{{phone}}\",\"templateCode\":\"SMS_000000\",\"params\":{\"name\":\"{{headline}}\",\"content\":\"{{summary}}\"}}",
+      "enabled": false,
+      "description": "填写短信网关和手机号。将 SMS_000000 替换为已审核的模板编号，并按服务商要求调整参数。",
+      "id": "sms",
+      "messageStyle": "短信简报",
+      "messageTitleTemplate": "{headline}",
+      "messageBodyTemplate": "{summary}"
+    },
+    {
+      "name": "邮箱告警 · SMTP",
+      "type": "smtp",
+      "description": "开启 SMTP，填写服务器、邮箱和授权码。多位收件人用逗号分隔。",
+      "smtpHost": "",
+      "smtpPort": 465,
+      "smtpSecurity": "ssl",
+      "smtpUser": "",
+      "smtpPassword": "",
+      "smtpFrom": "",
+      "recipient": "",
+      "subjectTemplate": "[Watchtower] {{headline}}",
+      "bodyTemplate": "{{details}}",
+      "enabled": false,
+      "id": "smtp",
+      "messageStyle": "详细告警",
+      "messageTitleTemplate": "[Watchtower] {headline}",
+      "messageBodyTemplate": "{details}"
+    },
+    {
+      "name": "语音电话 API 模板",
+      "type": "http",
+      "url": "",
+      "secret": "",
+      "authHeader": "",
+      "payloadTemplate": "{\"phone\":\"{{phone}}\",\"tts\":\"{{speech}}\"}",
+      "enabled": false,
+      "description": "填写语音网关和手机号。默认生成口播文案，按服务商要求调整语音参数。",
+      "id": "voice",
+      "messageStyle": "电话口播",
+      "messageTitleTemplate": "{headline}",
+      "messageBodyTemplate": "{speech}"
+    },
+    {
+      "name": "通用 Webhook",
+      "type": "webhook",
+      "url": "",
+      "secret": "",
+      "authHeader": "",
+      "payloadTemplate": "{\"title\":\"{{headline}}\",\"message\":\"{{details}}\",\"severity\":\"{{severity}}\",\"time\":\"{{time}}\"}",
+      "enabled": false,
+      "description": "按接收端协议设置 JSON。可单独传递告警状态、实例、失败步骤和耗时。",
+      "id": "webhook",
+      "messageStyle": "详细告警",
+      "messageTitleTemplate": "{headline}",
+      "messageBodyTemplate": "{details}"
+    },
+    {
+      "name": "企业微信群机器人",
+      "type": "wecom",
+      "description": "填写企业微信群机器人的 HTTPS Webhook。支持文本和 Markdown。",
+      "url": "",
+      "enabled": false,
+      "payloadTemplate": "{\"msgtype\":\"text\",\"text\":{\"content\":\"{{headline}}\\n{{details}}\"}}",
+      "id": "wecom",
+      "messageStyle": "详细告警",
+      "messageTitleTemplate": "{headline}",
+      "messageBodyTemplate": "{details}"
+    }
+  ],
+  "service": [
+    {
+      "name": "结算服务",
+      "group": "FINANCE · API",
+      "icon": "¥",
+      "color": "#f1a366",
+      "url": "https://httpbin.org/status/200",
+      "method": "GET",
+      "expectedStatus": 200,
+      "timeout": 5000,
+      "description": "订单计费与支付流水。",
+      "status": "演示中",
+      "enabled": false,
+      "testYaml": "config:\n  name: API health check\n  base_url: https://httpbin.org\nteststeps:\n  - name: health endpoint returns 200\n    request:\n      method: GET\n      url: /status/200\n    validate:\n      - eq: [status_code, 200]\n",
+      "id": "billing"
+    },
+    {
+      "name": "API 网关",
+      "group": "INFRASTRUCTURE · EDGE",
+      "icon": "⌘",
+      "color": "#73baac",
+      "url": "https://httpbin.org/status/200",
+      "method": "GET",
+      "expectedStatus": 200,
+      "timeout": 5000,
+      "description": "统一鉴权、路由与请求限流。",
+      "status": "演示中",
+      "enabled": false,
+      "testYaml": "config:\n  name: API health check\n  base_url: https://httpbin.org\nteststeps:\n  - name: health endpoint returns 200\n    request:\n      method: GET\n      url: /status/200\n    validate:\n      - eq: [status_code, 200]\n",
+      "id": "gateway"
+    },
+    {
+      "name": "身份认证",
+      "group": "PLATFORM · AUTH",
+      "icon": "◎",
+      "color": "#d27ca3",
+      "url": "https://httpbin.org/status/200",
+      "method": "GET",
+      "expectedStatus": 200,
+      "timeout": 5000,
+      "description": "负责令牌签发与身份校验。",
+      "status": "演示中",
+      "enabled": false,
+      "testYaml": "config:\n  name: API health check\n  base_url: https://httpbin.org\nteststeps:\n  - name: health endpoint returns 200\n    request:\n      method: GET\n      url: /status/200\n    validate:\n      - eq: [status_code, 200]\n",
+      "id": "identity"
+    },
+    {
+      "name": "订单中心",
+      "group": "CORE · COMMERCE",
+      "icon": "◇",
+      "color": "#8792e8",
+      "url": "https://httpbin.org/status/200",
+      "method": "GET",
+      "expectedStatus": 200,
+      "timeout": 5000,
+      "description": "协调订单、库存与支付服务。",
+      "status": "演示中",
+      "enabled": false,
+      "testYaml": "config:\n  name: API health check\n  base_url: https://httpbin.org\nteststeps:\n  - name: health endpoint returns 200\n    request:\n      method: GET\n      url: /status/200\n    validate:\n      - eq: [status_code, 200]\n",
+      "id": "orders"
+    }
+  ],
+  "rule": [
+    {
+      "name": "CPU 使用率过高",
+      "query": "100 - (avg by(instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100)",
+      "operator": ">",
+      "threshold": 85,
+      "duration": "5m",
+      "severity": "warning",
+      "enabled": false,
+      "description": "CPU 超过阈值持续 5 分钟时通知。",
+      "id": "cpu-high"
+    },
+    {
+      "name": "接口 P95 延迟",
+      "query": "histogram_quantile(0.95, sum by(le) (rate(http_request_duration_seconds_bucket[5m])))",
+      "operator": ">",
+      "threshold": 0.8,
+      "duration": "2m",
+      "severity": "critical",
+      "enabled": false,
+      "description": "接口 P95 延迟超过阈值时通知。",
+      "id": "latency-p95"
+    }
+  ],
+  "user": [
+    {
+      "name": "平台管理员",
+      "email": "admin@example.com",
+      "role": "管理员",
+      "status": "正常",
+      "id": "admin"
+    }
+  ],
+  "settings": [
+    {
+      "id": "prometheus",
+      "label": "Prometheus",
+      "url": "",
+      "token": "",
+      "enabled": false
+    }
+  ]
+}
