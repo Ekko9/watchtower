@@ -73,7 +73,7 @@ def check_health(port, dbtype, child=None):
 
 
 def self_check_session(port, env):
-    """Create an administrator in the temporary SQLite database only."""
+    """Verify first sign-in and password rotation on the disposable SQLite instance."""
     require(env.get('WATCH_SQLITE') == str(WORK/'probe.sqlite3') and not env.get('WATCH_MYSQL_FILE')
             and env.get('WATCH_DB_TYPE', 'sqlite') == 'sqlite',
             '自检只能使用临时 SQLite 数据库')
@@ -83,13 +83,24 @@ def self_check_session(port, env):
         require(exc.code == 401, '未登录访问大屏时应返回 401')
     else:
         raise RuntimeError('大屏接口允许匿名访问')
-    code = call(PY, '-B', '-m', 'watchtower.auth', 'setup-code', cwd=STAGE, env=env,
-                stdout=subprocess.PIPE, text=True, timeout=15).stdout.strip()
     session = urllib.request.build_opener(urllib.request.ProxyHandler({}),
                                          urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
-    account = dict(username='self-check', name='离线自检', password=secrets.token_urlsafe(24), setupCode=code)
-    request(port, '/api/auth/setup', account, opener=session)
-    require(request(port, '/api/auth/status', opener=session).get('authenticated'), '登录会话未生效')
+    account = dict(username='admin', password='Watchtower@123')
+    login = request(port, '/api/auth/login', account, opener=session)
+    require(login['user']['mustChangePassword'], '首次登录未要求修改密码')
+    try:
+        request(port, '/api/overview', opener=session)
+    except urllib.error.HTTPError as exc:
+        require(exc.code == 403, '首次改密前访问大屏时应返回 403')
+    else:
+        raise RuntimeError('首次改密前允许访问大屏')
+    new_password = secrets.token_urlsafe(24)
+    request(port, '/api/auth/password', dict(currentPassword=account['password'], newPassword=new_password),
+            opener=session)
+    require(not request(port, '/api/auth/status', opener=session)['authenticated'], '改密后旧会话仍然有效')
+    account['password'] = new_password
+    login = request(port, '/api/auth/login', account, opener=session)
+    require(login['authenticated'] and not login['user']['mustChangePassword'], '改密后登录失败')
     return session
 
 
@@ -240,13 +251,8 @@ if os.environ['WATCH_PROM_INIT'] != 'off':
 
 
 def print_setup_help():
-    print('若首页提示创建首位管理员，请在服务器执行以下命令，并在 15 分钟内填写初始化码。')
-    if CFG.is_file():
-        print("sudo -u watchalert sh -c 'cd /opt/watch/python && set -a && . /opt/watch/watchtower.env && "
-              "exec ./runtime/bin/python3.12 -B -m watchtower.auth setup-code'")
-    else:
-        print("cd /opt/watch/python && sudo -u watchalert env WATCH_MYSQL_FILE=/opt/watch/mysql.json "
-              "/opt/watch/.venv/bin/python -B -m watchtower.auth setup-code")
+    print('已有账号请照常登录。首次使用请用 admin 登录，初始密码见部署手册。')
+    print('初始密码公开，请先在可信管理机上改密并重新登录，再开放访问。')
 
 
 def upgrade():

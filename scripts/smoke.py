@@ -120,19 +120,30 @@ def run(port, openssl=None):
             try:
                 wait("应用启动", lambda: request("/api/health")["status"] == "UP", 70)
                 assert b"WATCHTOWER" in request("/")
-                assert not request("/api/auth/status")["configured"]
-                code = subprocess.check_output(
-                    [sys.executable, "-m", "watchtower.auth", "setup-code"],
-                    cwd=location, env=env, text=True, encoding="utf8", timeout=20,
-                ).strip()
-                credentials = {"username": "smoke-admin", "password": secrets.token_urlsafe(24)}
-                setup = request("/api/auth/setup", "POST", dict(credentials, setupCode=code, name="烟测管理员"))
-                assert setup["authenticated"] and setup["user"]["role"] == "管理员"
+                status = request("/api/auth/status")
+                assert status["configured"] and not status["authenticated"]
+                initial = {"username": "admin", "password": "Watchtower@123"}
+                login = request("/api/auth/login", "POST", initial)
+                assert login["authenticated"] and login["user"]["role"] == "管理员"
+                assert login["user"]["mustChangePassword"] is True
+                assert request("/api/auth/status") == login
+                try:
+                    request("/api/overview")
+                except RuntimeError as error:
+                    assert "HTTP 403" in str(error), error
+                else:
+                    raise AssertionError("首次修改密码前不应允许读取概览")
+                credentials = dict(initial, password=secrets.token_urlsafe(24))
+                request("/api/auth/password", "POST", {
+                    "currentPassword": initial["password"], "newPassword": credentials["password"]})
+                assert not request("/api/auth/status")["authenticated"]
+                login = request("/api/auth/login", "POST", credentials)
+                assert login["authenticated"] and login["user"]["mustChangePassword"] is False
                 request("/api/auth/logout", "POST")
                 assert not request("/api/auth/status")["authenticated"]
                 assert request("/api/auth/login", "POST", credentials)["authenticated"]
                 assert request("/api/overview")["totalServices"] == 4
-                print("PASS 首次初始化、退出、密码登录与示例数据读取", flush=True)
+                print("PASS 内置管理员首次改密、重新登录、退出与示例数据读取", flush=True)
                 assert all(c.get("id") for c in request("/api/channels"))
                 catalog = request("/api/channels/preview-scenarios")
                 assert len(catalog["templates"]) == 8
@@ -158,8 +169,10 @@ def run(port, openssl=None):
                 user = request("/api/users", "POST", {"name": "测试用户", "role": "查看者",
                                "email": "fixture@example.invalid", "username": "smoke-viewer",
                                "status": "正常", "password": secrets.token_urlsafe(24)})
+                assert user["mustChangePassword"] is True
                 user_uri = "/api/users/" + user["id"]
-                assert request(user_uri, "PUT", {"name": "测试用户（已编辑）"})["name"].endswith("已编辑）")
+                edited = request(user_uri, "PUT", {"name": "测试用户（已编辑）"})
+                assert edited["name"].endswith("已编辑）") and edited["mustChangePassword"] is True
                 request(user_uri, "DELETE")
                 assert any(a["action"] == "删除" and a["actor"] == credentials["username"]
                            for a in request("/api/audit"))

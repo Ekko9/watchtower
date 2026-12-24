@@ -7,8 +7,8 @@ const auth = (() => {
   const dialog = document.querySelector('#passwordDialog');
   const changeForm = dialog.querySelector('form');
   const menu = document.querySelector('#accountMenu');
-  const usernamePattern = '[A-Za-z0-9][A-Za-z0-9._\\x2d]{2,47}';
-  let user = null, previous = null, generation = 0, setup = false;
+  let user = null, previous = null, generation = 0;
+  const activeUser = () => user?.mustChangePassword ? null : user;
   let broadcast;
   try { broadcast = new BroadcastChannel('watchtower-auth'); } catch {}
 
@@ -18,7 +18,7 @@ const auth = (() => {
                 document.querySelector('.theme-toggle').cloneNode(true));
 
   function canView(name) {
-    if (!user) return false;
+    if (!activeUser()) return false;
     if (['users', 'audit', 'settings'].includes(name)) return user.role === '管理员';
     if (['channels', 'subscriptions', 'records'].includes(name)) return user.role !== '查看者';
     return true;
@@ -44,26 +44,30 @@ const auth = (() => {
 
   const post = (action, body) => request('/auth/' + action, { method: 'POST', body: JSON.stringify(body) });
 
-  function showForm(firstRun, message = '') {
-    setup = firstRun;
-    gate.classList.toggle('is-setup', setup);
-    $('#authTitle').textContent = setup ? '创建首位管理员' : '登录 Watchtower';
-    $('#authIntro').textContent = message || (setup
-      ? '首次使用，请先验证服务器权限并设置管理员账号。'
-      : '使用工作空间账号访问监控平台。');
+  function showForm(message = '') {
+    $('#authTitle').textContent = '登录 Watchtower';
+    $('#authIntro').textContent = message || '使用工作空间账号访问监控平台。';
     $('#authRetry').hidden = true;
     form.hidden = false;
-    $('#setupFields').hidden = $('#setupConfirm').hidden = $('#usernameHint').hidden = !setup;
-    inputs.setupCode.disabled = inputs.name.disabled = inputs.confirmation.disabled = !setup;
-    if (setup) inputs.username.pattern = usernamePattern;
-    else inputs.username.removeAttribute('pattern');
-    inputs.password.minLength = setup ? 12 : 1;
-    inputs.password.maxLength = 128;
-    inputs.password.placeholder = setup ? '12–128 个字符' : '请输入密码';
-    inputs.password.autocomplete = setup ? 'new-password' : 'current-password';
-    $('#authSubmit').textContent = setup ? '创建管理员' : '登录';
     $('#authError').textContent = '';
-    (setup ? inputs.setupCode : inputs.username).focus({ preventScroll: true });
+    inputs.username.focus({ preventScroll: true });
+  }
+
+  // Reuse the password form inside the login card. The workspace stays locked.
+  function showRequiredChange() {
+    document.body.setAttribute('data-locked', '');
+    menu.open = false;
+    dialog.close();
+    form.reset();
+    form.hidden = true;
+    $('#authRetry').hidden = true;
+    $('#authTitle').textContent = '首次登录，请修改密码';
+    $('#authIntro').textContent = '账号 ' + user.username + ' 正在使用临时密码。请设置新密码，然后重新登录。';
+    changeForm.reset();
+    $('#passwordError').textContent = '';
+    changeForm.elements.username.value = user.username;
+    form.after(changeForm);
+    changeForm.elements.currentPassword.focus({ preventScroll: true });
   }
 
   function lock(message = '登录已过期，请重新登录。') {
@@ -77,15 +81,18 @@ const auth = (() => {
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     menu.open = false;
     dialog.close();
+    changeForm.reset();
+    dialog.append(changeForm);
     $('#sidebar').classList.remove('open');
     $('#toastWrap').replaceChildren();
     form.reset();
-    showForm(false, message);
+    showForm(message);
     window.dispatchEvent(new CustomEvent('watchtower:logout'));
   }
 
   async function api(path, options = {}) {
     if (!user) throw Error('请先登录');
+    if (user.mustChangePassword) throw Error('请先修改密码后再继续');
     if (user.role === '查看者' && options.method && options.method !== 'GET') {
       throw Error('查看者仅可读取监控数据');
     }
@@ -122,21 +129,29 @@ const auth = (() => {
     const ticket = generation;
     const status = await request('/auth/status');
     if (ticket !== generation) return;
-    if (typeof status?.configured !== 'boolean') throw Error('无法读取账号初始化状态');
     if (!status.authenticated || !status.user) {
       if (user) lock();
-      else showForm(!status.configured, submitted ? '请使用账号密码登录。若无法登录，请确认浏览器允许 Cookie。' : '');
+      else showForm(submitted ? '请确认浏览器允许 Cookie，然后重新登录。' : '');
       return;
     }
     // Keep an expired editor's in-memory draft for the same identity only.
     // A different user or access level always gets a clean page and fresh data.
     const prior = user || previous;
-    if (prior && (prior.id !== status.user.id || prior.role !== status.user.role)) {
+    if (prior && (prior.id !== status.user.id || prior.role !== status.user.role ||
+                  (user && user.mustChangePassword !== status.user.mustChangePassword))) {
       document.body.setAttribute('data-locked', '');
       location.reload();
       return;
     }
     const returning = !!user;
+    if (status.user.mustChangePassword) {
+      user = status.user;
+      if (!returning) {
+        ++generation;
+        showRequiredChange();
+      }
+      return;
+    }
     displayUser(status.user);
     if (returning) return;
     previous = null;
@@ -167,24 +182,13 @@ const auth = (() => {
     submit.disabled = true;
     $('#authError').textContent = '';
     try {
-      if (setup) {
-        if (Array.from(body.password).length < 12 || Array.from(body.password).length > 128 || !body.password.trim()) throw Error('密码须为 12–128 个字符，不能全为空白');
-        if (body.password !== inputs.confirmation.value) throw Error('两次输入的密码不一致');
-        body.name = inputs.name.value.trim();
-        body.setupCode = inputs.setupCode.value.trim();
-        if (!body.name || !body.setupCode) throw Error('请输入姓名和初始化码');
-      }
-      await post(setup ? 'setup' : 'login', body);
+      await post('login', body);
       form.reset();
       broadcast?.postMessage('changed');
       await check(true);
     } catch (error) {
-      if (setup && error.status === 409) {
-        await start();
-      } else {
-        $('#authError').textContent = error.message;
-        if (error.status === 401 && !setup) inputs.password.select();
-      }
+      $('#authError').textContent = error.message;
+      if (error.status === 401) inputs.password.select();
     } finally { submit.disabled = false; }
   };
 
@@ -196,7 +200,11 @@ const auth = (() => {
       try {
         await post('logout');
       } catch (error) {
-        if (error.status !== 401) return toast('退出失败，请重试。' + error.message, true);
+        if (error.status !== 401) {
+          if (user?.mustChangePassword) $('#passwordError').textContent = '退出失败，请重试。' + error.message;
+          else toast('退出失败，请重试。' + error.message, true);
+          return;
+        }
       } finally { button.disabled = false; }
       lock('你已退出登录。');
       broadcast?.postMessage('logout');
@@ -222,6 +230,7 @@ const auth = (() => {
     submit.disabled = true;
     try {
       if (newPassword.value !== confirmation.value) throw Error('两次输入的新密码不一致');
+      if (newPassword.value === currentPassword.value) throw Error('新密码不能与当前密码相同');
       if (Array.from(newPassword.value).length < 12 || Array.from(newPassword.value).length > 128 || !newPassword.value.trim()) throw Error('密码须为 12–128 个字符，不能全为空白');
       await post('password', { currentPassword: currentPassword.value, newPassword: newPassword.value });
       lock('密码已修改，请使用新密码重新登录。');
@@ -249,9 +258,9 @@ const auth = (() => {
   setInterval(() => { if (user && !document.hidden) check().catch(() => {}); }, 60000);
 
   return {
-    start, api, canView, check, usernamePattern,
-    get user() { return user; },
-    get admin() { return user?.role === '管理员'; },
-    get viewer() { return user?.role === '查看者'; }
+    start, api, canView, check,
+    get user() { return activeUser(); },
+    get admin() { return activeUser()?.role === '管理员'; },
+    get viewer() { return activeUser()?.role === '查看者'; }
   };
 })();

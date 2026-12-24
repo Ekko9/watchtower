@@ -10,7 +10,8 @@ from . import auth
 
 
 PUBLIC = {("GET", "/api/health"), ("GET", "/api/auth/status"),
-          ("POST", "/api/auth/login"), ("POST", "/api/auth/setup")}
+          ("POST", "/api/auth/login")}
+SELF_SERVICE = {("POST", "/api/auth/logout"), ("POST", "/api/auth/password")}
 DASHBOARD = {
     "/api/overview", "/api/services", "/api/metrics/history", "/api/alerts", "/api/rules",
     "/api/rules/templates", "/api/infrastructure", "/api/middleware-templates",
@@ -33,7 +34,7 @@ def visible_service(request, service):
 def allowed(role, method, path):
     if role == auth.ADMIN:
         return True
-    if method == "POST" and path in ("/api/auth/logout", "/api/auth/password"):
+    if (method, path) in SELF_SERVICE:
         return True
     if method == "GET" and path in DASHBOARD:
         return True
@@ -96,6 +97,8 @@ class AccessPolicy:
             if (method, path) not in PUBLIC:
                 if not request.state.user:
                     return await deny(401, "请先登录或重新登录")
+                if request.state.user["mustChangePassword"] and (method, path) not in SELF_SERVICE:
+                    return await deny(403, "首次登录请先修改密码")
                 if not allowed(request.state.user["role"], method, path):
                     return await deny(403, "当前账号无权执行此操作")
         await self.app(scope, receive, protected_send)

@@ -11,4 +11,5 @@ CREATE DATABASE IF NOT EXISTS `watchalert`
 -- GRANT CREATE, SELECT, INSERT, UPDATE, DELETE ON `watchalert`.* TO 'watchalert_app'@'127.0.0.1';
 
 -- 四张业务表、索引和默认配置在应用首次启动时创建。
+-- 新库启动时自动创建内置管理员 admin，初始密码见部署手册，首次登录必须修改。
 -- 已部署环境使用升级流程，无需运行本文件。

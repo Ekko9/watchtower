@@ -1,4 +1,4 @@
-"""Local accounts, one-time bootstrap and revocable server-side sessions."""
+"""Local accounts, mandatory password changes and revocable server-side sessions."""
 import argparse
 import getpass
 import hashlib
@@ -19,6 +19,8 @@ ROLES = (ADMIN, OPERATOR, VIEWER)
 COOKIE = "watchtower_session"
 LIFETIME = 12 * 3600
 ROUNDS = 600_000
+DEFAULT_USERNAME = "admin"
+DEFAULT_PASSWORD = "Watchtower@123"
 USERNAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{2,47}")
 PROFILE = ("id", "name", "email", "role", "status", "createdAt", "updatedAt")
 
@@ -31,11 +33,11 @@ def password_hash(password, salt, rounds):
     return hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt), rounds).hex()
 
 
-def make_credential(key, username, password):
+def make_credential(key, username, password, *, temporary=True):
     if not isinstance(password, str) or not 12 <= len(password) <= 128 or not password.strip():
         raise HTTPException(400, "密码须为 12–128 个字符，不能全为空白")
     salt = secrets.token_hex(16)
-    return dict(id=key, username=username, salt=salt, rounds=ROUNDS,
+    return dict(id=key, username=username, salt=salt, rounds=ROUNDS, mustChangePassword=temporary,
                 verifier=password_hash(password, salt, ROUNDS))
 
 
@@ -62,14 +64,16 @@ def find_account(db, username):
 def public_user(item, credential):
     # Never interpret arbitrary fields in user records created before authentication.
     return dict({k: item[k] for k in PROFILE if k in item},
-                username=credential["username"] if credential else "", hasPassword=bool(credential))
+                username=credential["username"] if credential else "", hasPassword=bool(credential),
+                mustChangePassword=bool(credential and credential.get("mustChangePassword")))
 
 
 def principal(db, key):
     user = db.get("user", key)
     credential = db.get("credential", key)
     if user and credential and user.get("status") == "正常" and user.get("role") in ROLES:
-        return dict(id=key, username=credential["username"], name=user["name"], role=user["role"])
+        return dict(id=key, username=credential["username"], name=user["name"], role=user["role"],
+                    mustChangePassword=bool(credential.get("mustChangePassword", False)))
 
 
 def lock_accounts(db):
@@ -88,8 +92,21 @@ def check_user_key(db, key):
         raise HTTPException(409, "账号 ID 大小写不匹配，请刷新列表")
 
 
-def configured(db):
-    return bool((db.get("auth", "bootstrap") or {}).get("configured"))
+def ensure_default_admin(db):
+    """Seed the documented first-login account once, without replacing existing credentials."""
+    if (db.get("auth", "bootstrap") or {}).get("configured"):
+        return
+    if not db.execute("SELECT id FROM managed_item WHERE kind='credential' LIMIT 1"):
+        existing = db.get("user", "admin") or {}
+        profile = {k: existing[k] for k in PROFILE if k in existing}
+        profile.update(id="admin", name=existing.get("name") or "平台管理员", role=ADMIN,
+                       status="正常", createdAt=existing.get("createdAt") or now(), updatedAt=now())
+        db.put("user", profile)
+        revoke(db, "admin")
+        db.put("credential", make_credential("admin", DEFAULT_USERNAME, DEFAULT_PASSWORD))
+        db.log("初始化管理员", DEFAULT_USERNAME, "已创建内置管理员，首次登录须修改密码")
+    # Replace any unused setup token, even on older databases with credentials.
+    db.put("auth", dict(id="bootstrap", configured=True))
 
 
 def require_current_session(db, request):
@@ -100,17 +117,6 @@ def require_current_session(db, request):
     if (not session or session["expires"] <= time.time() or session["userId"] != user["id"]
             or principal(db, user["id"]) != user):
         raise HTTPException(401, "账号已变更，请重新登录")
-
-
-def setup_code():
-    code = secrets.token_urlsafe(24)
-    with transaction() as db:
-        lock_accounts(db)
-        if configured(db) or db.items("credential"):
-            raise HTTPException(409, "管理员已初始化。忘记密码请使用 reset-password")
-        db.put("auth", dict(id="bootstrap", digest=digest(code), expires=time.time() + 900))
-        db.log("生成初始化码", "管理员初始化", actor="服务器控制台")
-    return code
 
 
 def revoke(db, key):
@@ -237,32 +243,7 @@ def success(attempt):
 @router.get("/status")
 def status(request: Request):
     user = request.state.user
-    with transaction() as db:
-        return dict(configured=configured(db), authenticated=bool(user), user=user)
-
-
-@router.post("/setup")
-def setup(request: Request, response: Response, body: dict):
-    attempt = throttle(request)
-    code = body.get("setupCode")
-    with transaction() as db:
-        lock_accounts(db)
-        state = db.get("auth", "bootstrap") or {}
-        if state.get("configured") or db.items("credential"):
-            raise HTTPException(409, "管理员已初始化，请直接登录")
-        if (not isinstance(code, str) or len(code) > 128 or state.get("expires", 0) <= time.time()
-                or not secrets.compare_digest(state["digest"], digest(code))):
-            db.log("初始化失败", "初始化码无效或过期", actor="匿名")
-        else:
-            admin = db.get("user", "admin") or {}
-            data = dict(name=body.get("name") or admin.get("name") or "平台管理员", role=ADMIN,
-                        status="正常", username=body.get("username"), password=body.get("password"))
-            user = save_user(db, "admin", data, None)
-            db.put("auth", dict(id="bootstrap", configured=True))
-            db.log("初始化管理员", user["name"], actor=user["username"])
-            success(attempt)
-            return start_session(db, "admin", request, response)
-    raise HTTPException(403, "初始化码无效或已过期，请在服务器重新生成")
+    return dict(configured=True, authenticated=bool(user), user=user)
 
 
 @router.post("/login")
@@ -300,7 +281,10 @@ def change_password(request: Request, response: Response, body: dict):
         if matches(credential, body.get("currentPassword")):
             if body.get("newPassword") == body.get("currentPassword"):
                 raise HTTPException(400, "新密码不能与当前密码相同")
-            db.put("credential", make_credential(user["id"], user["username"], body.get("newPassword")))
+            if body.get("newPassword") == DEFAULT_PASSWORD:
+                raise HTTPException(400, "请设置不同于内置初始密码的新密码")
+            updated = make_credential(user["id"], user["username"], body.get("newPassword"), temporary=False)
+            db.put("credential", updated)
             revoke(db, user["id"])
             db.log("修改密码", "个人账号", actor=user["username"])
             success(attempt)
@@ -310,8 +294,8 @@ def change_password(request: Request, response: Response, body: dict):
 
 
 def reset_password(username):
-    password = getpass.getpass("输入新密码：")
-    if password != getpass.getpass("再次输入新密码："):
+    password = getpass.getpass("输入临时密码：")
+    if password != getpass.getpass("再次输入临时密码："):
         raise HTTPException(400, "两次密码不一致")
     with transaction() as db:
         lock_accounts(db)
@@ -322,21 +306,17 @@ def reset_password(username):
         db.put("credential", make_credential(user["id"], user["username"], password))
         revoke(db, user["id"])
         db.log("重置管理员密码", user["username"], actor="服务器控制台")
-    print("密码已更新，原会话已失效")
+    print("临时密码已设置，原会话已失效。下次登录后请先修改密码。")
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Watchtower 管理员初始化与密码恢复")
+    parser = argparse.ArgumentParser(description="Watchtower 管理员密码恢复")
     actions = parser.add_subparsers(dest="command", required=True)
-    actions.add_parser("setup-code")
     actions.add_parser("reset-password").add_argument("username")
     args = parser.parse_args()
     try:
         initialize()
-        if args.command == "setup-code":
-            print(setup_code())
-        else:
-            reset_password(args.username)
+        reset_password(args.username)
     except HTTPException as exc:
         parser.exit(1, exc.detail + "\n")
 

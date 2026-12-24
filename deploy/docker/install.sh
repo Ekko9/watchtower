@@ -67,5 +67,5 @@ if ! "${compose[@]}" up -d --pull never --wait --wait-timeout 120; then
 fi
 echo 'Watchtower 已就绪，宿主机访问地址为'
 "${compose[@]}" port watchtower 8080
-echo '未设置管理员时，请执行下方命令生成 15 分钟内有效的一次性初始化码，然后在浏览器设置账号和密码。'
-echo 'docker compose exec watchtower python -m watchtower.auth setup-code'
+echo '已有账号请照常登录。首次使用请用 admin 登录，初始密码见 .env 顶部或部署手册。'
+echo '初始密码公开，请在本机完成改密并重新登录后再开放访问。'

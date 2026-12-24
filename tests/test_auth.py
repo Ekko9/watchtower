@@ -3,7 +3,6 @@ import json
 import os
 from pathlib import Path
 import secrets
-import subprocess
 import sys
 import tempfile
 import time
@@ -24,8 +23,7 @@ class ApiCase(unittest.IsolatedAsyncioTestCase):
         self.enterContext(patch.object(auth, "_attempts", {}))
         db.initialize()
         self.cookie = b""
-        self.admin = {"username": "test-admin", "password": secrets.token_urlsafe(24)}
-        self.code = auth.setup_code()
+        self.admin = {"username": "admin", "password": auth.DEFAULT_PASSWORD}
 
     async def request(self, method, path, body=None, expected=200, *, headers=None, query=None):
         messages = []
@@ -53,22 +51,40 @@ class ApiCase(unittest.IsolatedAsyncioTestCase):
         raw = b"".join(m.get("body", b"") for m in messages)
         return json.loads(raw) if raw else None
 
+    async def first_login(self, account):
+        """Replace an initial password and sign back in with the updated account."""
+        login = await self.request("POST", "auth/login", account)
+        self.assertIs(login["user"]["mustChangePassword"], True)
+        self.assertEqual(await self.request("GET", "auth/status"), login)
+        await self.request("GET", "overview", expected=403)
+        password = secrets.token_urlsafe(24)
+        result = await self.request("POST", "auth/password",
+                                    {"currentPassword": account["password"], "newPassword": password})
+        self.assertFalse(result["authenticated"])
+        self.assertIn(b"max-age=0", self.set_cookie.lower())
+        account["password"] = password
+        login = await self.request("POST", "auth/login", account)
+        self.assertIs(login["user"]["mustChangePassword"], False)
+        return login
+
     async def initialize_admin(self):
-        return await self.request("POST", "auth/setup", dict(self.admin, setupCode=self.code, name="测试管理员"))
+        return await self.first_login(self.admin)
 
 
 class AuthenticationTests(ApiCase):
     async def add_user(self, username, role):
         account = {"username": username, "password": secrets.token_urlsafe(24)}
-        result = await self.request("POST", "users", dict(account, name="测试用户", role=role, status="正常"), 201)
+        result = await self.request("POST", "users", dict(account, name="测试用户", role=role, status="正常",
+                                                          mustChangePassword=False), 201)
         self.assertTrue(result["hasPassword"])
+        self.assertIs(result["mustChangePassword"], True)
         self.assertFalse({"password", "passwordHash", "salt", "verifier"} & result.keys())
         return "users/" + result["id"], account
 
-    async def test_anonymous_endpoints_and_one_time_setup(self):
+    async def test_anonymous_endpoints_and_initial_admin(self):
         self.assertEqual((await self.request("GET", "health"))["status"], "UP")
         self.assertEqual(await self.request("GET", "auth/status"),
-                         {"configured": False, "authenticated": False, "user": None})
+                         {"configured": True, "authenticated": False, "user": None})
         for path in ("overview", "users", "channels", "alerts", "services", "settings/prometheus",
                      "infrastructure", "rules/templates", "audit", "notifications", "metrics/history"):
             error = await self.request("GET", path, expected=401)
@@ -76,42 +92,63 @@ class AuthenticationTests(ApiCase):
         await self.request("POST", "users", {}, 401)
         await self.request("POST", "services/missing/run", expected=401)
         await self.request("POST", "auth/password", {}, 401)
-        old_code = self.code
-        self.code = subprocess.check_output(
-            [sys.executable, "-m", "watchtower.auth", "setup-code"],
-            cwd=Path(__file__).resolve().parents[1], text=True, encoding="utf8", timeout=20,
-        ).strip()
-        self.assertTrue(self.code and self.code != old_code)
-        await self.request("POST", "auth/setup", dict(self.admin, name="测试管理员", setupCode=old_code), 403)
-        status = await self.initialize_admin()
+        self.assertNotIn("/api/auth/setup", {route.path for route in auth.router.routes})
+        status = await self.request("POST", "auth/login", self.admin)
         self.assertTrue(status["configured"] and status["authenticated"])
         self.assertEqual(status["user"]["role"], "管理员")
         self.assertEqual(status["user"]["username"], self.admin["username"])
+        self.assertIs(status["user"]["mustChangePassword"], True)
         flags = self.set_cookie.lower()
         self.assertTrue(all(x in flags for x in (b"httponly", b"secure", b"path=/", b"max-age=")))
         self.assertTrue(b"samesite=strict" in flags or b"samesite=lax" in flags)
         self.assertEqual(status, await self.request("GET", "auth/status"))
-        await self.request("POST", "auth/setup", dict(self.admin, name="重复初始化", setupCode=self.code), 409)
+        for path in ("overview", "users", "services", "audit", "settings/prometheus"):
+            await self.request("GET", path, expected=403)
+        await self.request("POST", "users", {}, 403)
+        await self.request("PUT", "settings/prometheus", {"enabled": False}, 403)
+        await self.request("DELETE", "users/admin", expected=403)
         with db.transaction() as store:
             saved = str(store.execute("SELECT * FROM managed_item")) + str(store.execute("SELECT * FROM audit_log"))
         token = self.cookie.partition(b"=")[2].decode()
-        self.assertTrue(token and all(s not in saved for s in (self.admin["password"], token, self.code, old_code)))
+        self.assertTrue(token and all(s not in saved for s in (self.admin["password"], token)))
+        await self.request("POST", "auth/logout")
+        self.assertFalse((await self.request("GET", "auth/status"))["authenticated"])
+        await self.initialize_admin()
+        await self.request("GET", "overview")
+
+    async def test_first_password_change_and_restart(self):
+        with db.transaction() as store:
+            initial = store.items("credential")
+        db.initialize()
+        with db.transaction() as store:
+            self.assertEqual(store.items("credential"), initial)
+        await self.request("POST", "auth/login", self.admin)
+        first = self.cookie
+        for current, new in (("incorrect", secrets.token_urlsafe(24)), (auth.DEFAULT_PASSWORD, "short"),
+                             (auth.DEFAULT_PASSWORD, auth.DEFAULT_PASSWORD)):
+            await self.request("POST", "auth/password", {"currentPassword": current, "newPassword": new}, 400)
+        await self.request("GET", "overview", expected=403)
+        await self.initialize_admin()
+        self.cookie = first
+        await self.request("GET", "overview", expected=401)
+        db.initialize()
+        await self.request("POST", "auth/login", dict(self.admin, password=auth.DEFAULT_PASSWORD), 401)
+        status = await self.request("POST", "auth/login", self.admin)
+        self.assertIs(status["user"]["mustChangePassword"], False)
+        self.assertEqual(await self.request("GET", "auth/status"), status)
+        await self.request("GET", "overview")
 
     async def test_attempt_limit_and_recovery(self):
         with patch.object(auth, "time", wraps=time) as clock:
             clock.monotonic.return_value = 100
             for _ in range(10):
-                await self.request("POST", "auth/setup", {"setupCode": "expired"}, 403)
+                await self.request("POST", "auth/login", dict(self.admin, password="incorrect"), 401)
             await self.request("POST", "auth/login", self.admin, 429)
             clock.monotonic.return_value = 161
             await self.initialize_admin()
             self.assertTrue((await self.request("GET", "auth/status"))["authenticated"])
 
-    async def test_expired_codes_and_sessions_are_rejected(self):
-        with patch.object(auth, "time", wraps=time) as clock:
-            clock.time.return_value = time.time() + 901
-            await self.request("POST", "auth/setup", dict(self.admin, setupCode=self.code), 403)
-        self.code = auth.setup_code()
+    async def test_expired_sessions_are_rejected(self):
         await self.initialize_admin()
         with patch.object(auth, "time", wraps=time) as clock:
             clock.time.return_value = time.time() + auth.LIFETIME + 1
@@ -125,12 +162,19 @@ class AuthenticationTests(ApiCase):
                 sys, "argv", ["watchtower.auth", "reset-password", self.admin["username"]]):
             auth.main()
         await self.request("GET", "overview", expected=401)
-        await self.request("POST", "auth/login", dict(self.admin, password=new_secret))
+        await self.request("POST", "auth/login", self.admin, 401)
+        account = dict(self.admin, password=new_secret)
+        await self.request("POST", "auth/login", account)
+        await self.request("POST", "auth/password", {"currentPassword": new_secret,
+                                                      "newPassword": auth.DEFAULT_PASSWORD}, 400)
+        await self.first_login(account)
+        await self.request("GET", "overview")
 
     async def test_same_origin_writes_and_session_logout(self):
         foreign = {b"origin": b"https://elsewhere.example.invalid"}
-        await self.request("POST", "auth/setup", dict(self.admin, name="管理员", setupCode=self.code),
-                           403, headers=foreign)
+        await self.request("POST", "auth/login", self.admin)
+        await self.request("POST", "auth/password", {"currentPassword": self.admin["password"],
+                                                      "newPassword": secrets.token_urlsafe(24)}, 403, headers=foreign)
         await self.initialize_admin()
         await self.request("PUT", "settings/prometheus", {"enabled": False}, 403, headers=foreign)
         await self.request("POST", "auth/logout", expected=403, headers={b"sec-fetch-site": b"cross-site"})
@@ -151,6 +195,9 @@ class AuthenticationTests(ApiCase):
         self.assertTrue(first != second)
         new_secret = secrets.token_urlsafe(24)
         await self.request("POST", "auth/password", {"currentPassword": new_secret, "newPassword": new_secret}, 400)
+        for invalid in (self.admin["password"], auth.DEFAULT_PASSWORD):
+            await self.request("POST", "auth/password",
+                               {"currentPassword": self.admin["password"], "newPassword": invalid}, 400)
         await self.request("POST", "auth/password",
                            {"currentPassword": self.admin["password"], "newPassword": new_secret})
         for cookie in (first, second):
@@ -160,7 +207,7 @@ class AuthenticationTests(ApiCase):
         await self.request("POST", "auth/login", dict(self.admin, password=new_secret))
         public_data = str(await self.request("GET", "audit")) + str(await self.request("GET", "users"))
         self.assertTrue(all(x not in public_data for x in (
-            new_secret, self.admin["password"], "passwordHash", "verifier", "salt")))
+            new_secret, self.admin["password"], auth.DEFAULT_PASSWORD, "passwordHash", "verifier", "salt")))
 
     async def test_users_validation_and_protected_administrator(self):
         admin = (await self.initialize_admin())["user"]
@@ -182,7 +229,7 @@ class AuthenticationTests(ApiCase):
         await self.initialize_admin()
         admin = self.cookie
         path, account = await self.add_user("on-call", "运维人员")
-        await self.request("POST", "auth/login", account)
+        await self.first_login(account)
         operator = self.cookie
         for allowed in ("channels", "notifications", "templates", "subscriptions", "middleware-templates"):
             await self.request("GET", allowed)
@@ -225,26 +272,93 @@ class AuthenticationTests(ApiCase):
         await self.request("POST", "services/private/run", expected=403)
         await self.request("POST", "alerts/missing/ack", expected=403)
 
+    async def test_first_login_for_each_role_and_profile_edits(self):
+        await self.initialize_admin()
+        admin = self.cookie
+        for username, role in (("second-admin", "管理员"), ("ops", "运维人员"), ("guest", "查看者")):
+            with self.subTest(role=role):
+                path, account = await self.add_user(username, role)
+                edited = await self.request("PUT", path, {"name": "新姓名", "mustChangePassword": False})
+                self.assertIs(edited["mustChangePassword"], True)
+                users = await self.request("GET", "users")
+                profile = next(u for u in users if u["username"] == username)
+                self.assertIs(profile["mustChangePassword"], True)
+                login = await self.first_login(account)
+                self.assertEqual(login["user"]["role"], role)
+                await self.request("GET", "overview")
+                self.cookie = admin
+                edited = await self.request("PUT", path, {"name": "再次更新", "password": ""})
+                self.assertIs(edited["mustChangePassword"], False)
+
     async def test_disabled_reset_and_deleted_accounts_lose_access(self):
         await self.initialize_admin()
         admin = self.cookie
         path, account = await self.add_user("reader", "查看者")
-        new_secret = secrets.token_urlsafe(24)
-        for update in ({"password": new_secret}, {"status": "停用"}, None):
-            await self.request("POST", "auth/login", account)
+        await self.first_login(account)
+        for update in ({"password": secrets.token_urlsafe(24)}, {"status": "停用"}, None):
             reader = self.cookie
             self.cookie = admin
             if update:
-                await self.request("PUT", path, update)
+                result = await self.request("PUT", path, update)
+                self.assertIs(result["mustChangePassword"], "password" in update)
             else:
                 await self.request("DELETE", path, expected=204)
             self.cookie = reader
             await self.request("GET", "overview", expected=401)
             await self.request("POST", "auth/login", account, 401)
-            self.cookie = admin
-            if update and "status" in update:
+            if update and "password" in update:
+                account["password"] = update["password"]
+                await self.first_login(account)
+            elif update:
+                self.cookie = admin
                 await self.request("PUT", path, {"status": "正常"})
-            account["password"] = new_secret
+                login = await self.request("POST", "auth/login", account)
+                self.assertIs(login["user"]["mustChangePassword"], False)
+
+    async def test_unused_bootstrap_code_upgrades_to_initial_admin(self):
+        legacy = dict(id="admin", name="原有管理员", email="legacy-admin@example.invalid")
+        with db.transaction() as store:
+            store.remove("credential", "admin")
+            store.put("user", legacy)
+            store.put("auth", dict(id="bootstrap", digest=auth.digest(secrets.token_urlsafe(24)),
+                                   expires=time.time() + 900))
+        db.initialize()
+        with db.transaction() as store:
+            bootstrap = store.get("auth", "bootstrap")
+            self.assertTrue(bootstrap["configured"])
+            self.assertNotIn("digest", bootstrap)
+            self.assertNotIn("expires", bootstrap)
+        await self.initialize_admin()
+        profile = next(u for u in await self.request("GET", "users") if u["id"] == "admin")
+        self.assertEqual(profile["email"], legacy["email"])
+        self.assertEqual(profile["name"], legacy["name"])
+
+    async def test_configured_installation_never_recreates_missing_credentials(self):
+        with db.transaction() as store:
+            store.remove("credential", "admin")
+        db.initialize()
+        with db.transaction() as store:
+            self.assertEqual(store.items("credential"), [])
+        await self.request("POST", "auth/login", self.admin, 401)
+
+    async def test_unmarked_legacy_credential_survives_without_bootstrap_record(self):
+        existing = dict(username="existing-admin", password=secrets.token_urlsafe(24))
+        credential = auth.make_credential("legacy", **existing)
+        credential.pop("mustChangePassword", None)
+        with db.transaction() as store:
+            store.remove("credential", "admin")
+            store.put("user", dict(id="legacy", name="原有管理员", role="管理员", status="正常"))
+            store.put("credential", credential)
+            store.remove("auth", "bootstrap")
+        db.initialize()
+        with db.transaction() as store:
+            self.assertEqual(store.items("credential"), [credential])
+        await self.request("POST", "auth/login", self.admin, 401)
+        login = await self.request("POST", "auth/login", existing)
+        self.assertIs(login["user"]["mustChangePassword"], False)
+        self.assertEqual(await self.request("GET", "auth/status"), login)
+        profile = next(u for u in await self.request("GET", "users") if u["username"] == existing["username"])
+        self.assertIs(profile["mustChangePassword"], False)
 
     async def test_legacy_profile_is_preserved_without_implicit_login(self):
         legacy = dict(id="legacy", username="legacy", name="原有用户", email="legacy@example.invalid",
@@ -252,12 +366,18 @@ class AuthenticationTests(ApiCase):
         with db.transaction() as store:
             store.put("user", legacy)
         db.initialize()
-        self.assertFalse((await self.request("GET", "auth/status"))["configured"])
         await self.initialize_admin()
         users = await self.request("GET", "users")
         profile = next(u for u in users if u["id"] == "legacy")
         self.assertEqual(profile["email"], legacy["email"])
         self.assertFalse(profile["hasPassword"])
+        self.assertIs(profile["mustChangePassword"], False)
         self.assertFalse("password" in profile)
+        admin = self.cookie
         self.cookie = b""
         await self.request("POST", "auth/login", {"username": "legacy", "password": legacy["password"]}, 401)
+        self.cookie = admin
+        account = dict(username="legacy", password=secrets.token_urlsafe(24))
+        updated = await self.request("PUT", "users/legacy", account)
+        self.assertIs(updated["mustChangePassword"], True)
+        await self.first_login(account)

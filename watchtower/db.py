@@ -170,6 +170,11 @@ def initialize():
                    f"latency INTEGER,http_status INTEGER,detail VARCHAR(300){index})")
         if not db.mysql:
             db.execute("CREATE INDEX IF NOT EXISTS probe_case ON probe_runs(service_id,id)")
+            db.execute("BEGIN IMMEDIATE")
+        else:
+            # Lock a stable row before the first consistent read, including on an empty database.
+            db.execute("INSERT INTO managed_item(kind,id,payload) VALUES('auth','bootstrap','{}') "
+                       "ON DUPLICATE KEY UPDATE id=id")
         if not db.get("settings", "prometheus"):
             defaults = json.loads((ROOT / "defaults.json").read_text(encoding="utf8"))
             prom_url = initial_prometheus_url()
@@ -187,3 +192,5 @@ def initialize():
             db.put("settings", {"id": "python-v1"})
         from .notifications import upgrade_templates
         upgrade_templates(db)
+        from .auth import ensure_default_admin
+        ensure_default_admin(db)

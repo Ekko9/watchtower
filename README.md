@@ -4,16 +4,23 @@ Watchtower 使用 Python、FastAPI、Uvicorn 和 HttpRunner 4.3.5。一个进程
 
 首次使用可先阅读[平台使用手册](docs/USER_GUIDE.md)，了解大屏、Prometheus、中间件发现、告警通知和 HttpRunner 业务探测。Linux 新装、离线安装包和升级流程见下方部署章节；接口与现有服务器说明见[部署环境说明](DEPLOYMENT.md)。
 
+## 首次登录
+
+**初始密码已公开。** 启动前只允许本机或指定管理机访问。部署人员用内置管理员 `admin` 和初始密码 `Watchtower@123` 登录，按提示修改密码，用新密码重新登录后再向其他可信来源开放。
+
+仅当数据库尚未完成账号初始化且没有任何登录凭据时，平台才会自动创建内置管理员。已有账号的实例升级后继续使用原账号和密码，平台不会覆盖账号或重建 `admin`。
+
+所有角色首次使用临时密码登录后，必须先改密才能使用平台。这包括内置管理员、管理员新建的账号、从旧用户资料开通的账号，以及经管理员或 `reset-password` 重置密码的账号。新密码须为 12–128 个字符，不能与当前密码相同，也不能使用公开初始密码。修改或重置密码会让该账号的所有会话失效，需重新登录。
+
 ## Docker Compose 部署与登录
 
-在 Linux x86_64 上将五个发布文件放到同一个目录，包括隐藏文件 `.env`。填写数据库配置后执行安装命令。默认 SQLite 可以直接启动。外部 MySQL 首次建库时按 `init_mysql.sql` 授权，升级已有库无需执行 SQL。
+在 Linux x86_64 上将 `watchtower-monitor:2026.12.24-6` 的五个发布文件放到同一个目录，包括隐藏文件 `.env`。填写数据库配置后执行安装命令。默认 SQLite 可以直接启动。外部 MySQL 首次建库时按 `init_mysql.sql` 授权，升级已有库无需执行 SQL。
 
 ```bash
 bash install.sh
-docker compose exec watchtower python -m watchtower.auth setup-code
 ```
 
-仅首次设置管理员需要第二条命令。打开平台，在 15 分钟内填入一次性初始化码，自行设置用户名和密码。忘记管理员密码时使用 `docker compose exec watchtower python -m watchtower.auth reset-password USERNAME`。离线镜像制作、TLS 和升级步骤见仓库的 `deploy/docker/README.md`。
+默认从服务器本机打开 [平台首页](http://127.0.0.1:8080/)，按[首次登录](#首次登录)完成改密。忘记管理员密码时，在部署目录运行 `docker compose exec watchtower python -m watchtower.auth reset-password USERNAME`，将 `USERNAME` 换成启用中的管理员用户名，按提示设置临时密码。离线镜像制作、TLS 和升级步骤见仓库的 `deploy/docker/README.md`。
 
 ## Linux 一键部署
 
@@ -31,13 +38,11 @@ bash watchtower-linux-x86_64.run --check
 
 升级已有平台可执行 `sudo bash watchtower-linux-x86_64.run --upgrade`。完整说明见 [Linux 部署手册](deploy/linux/README.md)。
 
-**首次登录**　新装或从无登录功能的版本升级后，如果首页显示「创建首位管理员」，请在安装服务器生成有效期 15 分钟的初始化码。单文件和压缩包部署请执行下面的命令。旧版手工部署请按[管理员初始化说明](DEPLOYMENT.md#初始化管理员与恢复密码)使用原虚拟环境。Docker 部署命令见 [Docker 部署手册](deploy/docker/README.md#首次登录)。
+安装完成后按[首次登录](#首次登录)操作。忘记管理员密码时，单文件和压缩包部署可在服务器执行以下命令，将 `USERNAME` 换成启用中的管理员用户名，按提示设置临时密码。旧版手工部署请按[密码恢复说明](DEPLOYMENT.md#首次登录与恢复密码)使用原虚拟环境。
 
 ```bash
-sudo -u watchalert sh -c 'cd /opt/watch/python && set -a && . /opt/watch/watchtower.env && exec ./runtime/bin/python3.12 -B -m watchtower.auth setup-code'
+sudo -u watchalert sh -c 'cd /opt/watch/python && set -a && . /opt/watch/watchtower.env && exec ./runtime/bin/python3.12 -B -m watchtower.auth reset-password USERNAME'
 ```
-
-在首页填写初始化码、姓名、用户名和密码。没有默认密码，初始化完成后请用所设账号登录。管理员可在「用户与权限」为旧用户资料补填用户名和初始密码。重置管理员密码时，在上述命令中把 `setup-code` 换为 `reset-password USERNAME`，将 `USERNAME` 替换成管理员用户名，按提示输入新密码。
 
 | 文件 | 用途 |
 | --- | --- |
@@ -70,7 +75,7 @@ sudo -u watchalert sh -c 'cd /opt/watch/python && set -a && . /opt/watch/watchto
 | 配置和备份 | `/opt/watch/nginx.conf`、`/etc/systemd/system/watchalert*.service`、`/opt/watch/backups/` |
 | 发布包 | `/opt/watch/releases/`，与运行目录分开 |
 
-> **登录与权限**　首次使用前由服务器管理员生成限时初始化码，再创建管理员账号。管理员可添加运维人员与查看者的独立登录账号。服务端校验每个业务 API 的登录状态与角色。当前版本使用本地账号体系，登录会话最长 12 小时。远程访问推荐 SSH 隧道或正确配置的 HTTPS 入口。数据库及备份含密码哈希、通知凭据和用例原文，请按敏感数据保管。
+> **登录与权限**　管理员可在「用户与权限」添加独立账号，或核对旧用户资料后补填用户名和临时密码。服务端校验每个业务 API 的登录状态与角色。当前版本使用本地账号体系，登录会话最长 12 小时。远程访问推荐 SSH 隧道或正确配置的 HTTPS 入口。数据库及备份含密码哈希、通知凭据和用例原文，请按敏感数据保管。
 
 <a id="local"></a>
 
@@ -87,16 +92,15 @@ $env:WATCH_JOBS = '0'
 .\start.ps1 -Port 8080
 ```
 
-打开 [本地页面](http://127.0.0.1:8080/)。若提示创建首位管理员，保持服务运行，另开一个 PowerShell 窗口，使用相同数据库生成初始化码。
+打开[本地页面](http://127.0.0.1:8080/)，按[首次登录](#首次登录)操作。仅在忘记管理员密码时另开 PowerShell 窗口，使用相同数据库重置临时密码。把 `USERNAME` 换成启用中的管理员用户名。
 
 ```powershell
 Set-Location 'D:\workspace\Prometheus-HttpRunner-WatchAlert'
+Remove-Item Env:WATCH_MYSQL_FILE -ErrorAction SilentlyContinue
 $env:WATCH_DB_TYPE = 'sqlite'
 $env:WATCH_SQLITE = 'data\watchtower.sqlite3'
-.\.venv\Scripts\python.exe -m watchtower.auth setup-code
+.\.venv\Scripts\python.exe -m watchtower.auth reset-password USERNAME
 ```
-
-初始化后忘记管理员密码时，在相同环境执行 `.\.venv\Scripts\python.exe -m watchtower.auth reset-password USERNAME`，把 `USERNAME` 换成管理员用户名。输入新密码后，旧会话失效。
 
 按 `Ctrl+C` 停止服务。脚本首次启动时创建 `.venv`，依赖清单变化后重新安装。需要验证调度时先检查本地渠道和用例，再设置 `$env:WATCH_JOBS = '1'` 并重新启动。关闭调度后，手动执行用例和测试通知仍会发出真实请求。
 
@@ -260,7 +264,7 @@ curl -fsSG http://127.0.0.1:9091/api/v1/query --data-urlencode 'query=count(up)'
 
 - 两个服务都应显示 `active`，两次健康请求都应返回 `UP` 和 `MySQL`。健康接口只验证应用和数据库，Prometheus 需要单独检查。
 - Prometheus 应返回 `status=success`。`count(up)` 统计抓取目标总数，`sum(up)` 统计抓取成功的目标数。结果为空时检查 Prometheus 的 Targets。
-- 从允许访问的管理机打开 [平台首页](http://203.0.113.10:8080/)。若提示创建首位管理员，按[手工部署说明](DEPLOYMENT.md)在对应的数据库环境生成初始化码并完成注册。登录后应能查看大屏，退出后再次访问 `/api/overview` 应返回 `401`。`/api/health` 无需登录。
+- 从允许访问的管理机打开[平台首页](http://203.0.113.10:8080/)。按[首次登录](#首次登录)完成改密并重新登录，确认能查看大屏。已有账号可直接登录。退出后再次访问 `/api/overview` 应返回 `401`。`/api/health` 无需登录。
 - 新安装时以管理员身份进入「Prometheus 配置」，填写服务端可访问的根地址 `http://127.0.0.1:9091`。远程 Prometheus 应填写实际主机地址。常见的 `9100` 是 node_exporter 端口。应用会自动拼接 `/api/v1/query`。
 - 需要认证时填写 Bearer Token。点击「测试连接」，确认成功后打开「启用 Prometheus 实时查询」并「保存配置」。已有正常数据源可直接在「PromQL 即时查询」输入 `up` 检查。
 - 等待至少一个采集周期，核对大屏资源数据和网络页。首次启动后历史曲线会逐步积累。进入「通知配置」打开预览并切换告警场景，确认预览可以渲染。

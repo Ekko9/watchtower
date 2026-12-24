@@ -12,6 +12,5 @@ if (!(Test-Path .venv\watch-version) -or (Get-Content .venv\watch-version) -ne $
   if ($LASTEXITCODE) {throw 'Install failed'}
   Set-Content .venv\watch-version $hash
 }
-Write-Host 'First admin setup: in another terminal with the same project directory and database settings, run'
-Write-Host '  .\.venv\Scripts\python.exe -m watchtower.auth setup-code'
+Write-Host 'New installations: sign in as admin with the initial password in README.md. Change it before allowing remote access.'
 & $python -m uvicorn watchtower.main:app --host 127.0.0.1 --port $Port

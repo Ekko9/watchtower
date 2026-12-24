@@ -1,7 +1,7 @@
 name: watchtower-monitor
 services:
   watchtower:
-    image: watchtower-monitor:2026.12.24-5
+    image: watchtower-monitor:2026.12.24-6
     platform: linux/amd64
     pull_policy: never
     restart: unless-stopped

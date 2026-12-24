@@ -51,7 +51,7 @@
 .route-tags .tag{overflow-wrap:anywhere;white-space:normal}
 </style><style>.sidebar{overflow-y:auto}.nav a{flex-shrink:0}.sidebar-bottom{padding-top:12px}@media(max-height:870px){.side-help{display:none}.nav a{height:34px}.workspace{margin:12px 3px}}</style><link rel="stylesheet" href="/static/cases.css?v=theme-20261222a"><link rel="stylesheet" href="/static/ops.css?v=host-view-20261222b"><link rel="stylesheet" href="/static/rules.css?v=theme-20261222a"><link rel="stylesheet" href="/static/delivery.css?v=theme-20261222a"><link rel="stylesheet" href="/static/theme.css?v=theme-20261222a">
 <style>body[data-locked] > :is(.app,#modalRoot,#toastWrap),body:not([data-locked]) > #authGate {display:none!important}</style>
-<link rel="stylesheet" href="/static/auth.css?v=auth-1"></head>
+<link rel="stylesheet" href="/static/auth.css?v=auth-2"></head>
 <body data-locked><div class="app">
 <aside class="sidebar" id="sidebar">
   <div class="brand"><div class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 16.5 9 12l3 2.5 7-8M15 6.5h4v4"/></svg></div><div><div class="brand-name">WATCHTOWER</div><div class="brand-sub">SERVICE OBSERVABILITY</div></div></div>
@@ -109,20 +109,8 @@
   <h1 id="authTitle">正在验证登录状态</h1>
   <p id="authIntro" role="status"></p>
   <form id="authForm" method="post" hidden>
-   <div id="setupFields" hidden>
-    <label class="auth-label">初始化码<input name="setupCode" type="password" autocomplete="one-time-code" placeholder="请输入服务器生成的初始化码" required disabled></label>
-    <details class="setup-guide"><summary>如何获取初始化码？</summary>
-     <p>在部署目录执行以下命令，初始化码 15 分钟内有效。</p>
-     <code>docker compose exec watchtower python -m watchtower.auth setup-code</code>
-     <p>使用 Python 直接部署时，在服务的运行环境中执行以下命令。</p>
-     <code>python -m watchtower.auth setup-code</code>
-    </details>
-    <label class="auth-label">姓名<input name="name" autocomplete="name" placeholder="请输入管理员姓名" maxlength="120" required disabled></label>
-   </div>
    <label class="auth-label">用户名<input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="请输入用户名" maxlength="48" required></label>
-   <small id="usernameHint" hidden>用户名可用 3–48 位英文字母、数字、点、下划线或减号，以字母或数字开头。</small>
    <label class="auth-label">密码<input name="password" type="password" autocomplete="current-password" placeholder="请输入密码" required></label>
-   <label class="auth-label" id="setupConfirm" hidden>确认密码<input name="confirmation" type="password" autocomplete="new-password" placeholder="再次输入密码" disabled required></label>
    <p class="auth-error" role="alert" id="authError"></p>
    <button class="button button-primary" type="submit" id="authSubmit">登录</button>
   </form>
@@ -132,16 +120,16 @@
 </main>
 <dialog id="passwordDialog" aria-labelledby="passwordTitle">
  <form id="passwordForm" method="post">
-  <h2 id="passwordTitle">修改密码</h2><p>修改后需要使用新密码重新登录。</p>
+  <h2 id="passwordTitle">修改密码</h2><p id="passwordIntro">修改后需要使用新密码重新登录。</p>
   <input name="username" autocomplete="username" hidden>
   <label class="auth-label">当前密码<input name="currentPassword" type="password" autocomplete="current-password" required></label>
   <label class="auth-label">新密码<input name="newPassword" type="password" autocomplete="new-password" minlength="12" placeholder="12–128 个字符" required></label>
   <label class="auth-label">确认新密码<input name="confirmation" type="password" autocomplete="new-password" placeholder="再次输入新密码" required></label>
   <p id="passwordError" class="auth-error" role="alert"></p>
-  <footer><button type="button" id="cancelPassword" class="button">取消</button><button type="submit" class="button button-primary">保存新密码</button></footer>
+  <footer><button type="button" id="cancelPassword" class="button">取消</button><button type="button" id="forcedLogout" data-logout class="button">退出登录</button><button type="submit" class="button button-primary">保存新密码</button></footer>
  </form>
 </dialog>
-<script src="/static/auth.js?v=auth-1"></script>
+<script src="/static/auth.js?v=auth-2"></script>
 <script src="/static/cases.js?v=auth-1"></script>
 <script src="/static/lists.js?v=auth-1"></script>
 <script src="/static/rules.js?v=auth-1"></script>
@@ -281,7 +269,7 @@ function usersPage(){
    <div class="name-sub">${esc(u.email||'未填写邮箱')}</div></div></div></td>
    <td class="mono">${esc(u.username||'未设置')}</td>
    <td><span class="tag">${esc(u.role||'查看者')}</span></td>
-   <td><span class="tag ${enabled?'tag-green':'tag-amber'}">${enabled?'正常':u.status==='停用'?'停用':'待设置登录信息'}</span></td>
+   <td><span class="tag ${enabled&&!u.mustChangePassword?'tag-green':'tag-amber'}">${enabled?(u.mustChangePassword?'待改密':'正常'):u.status==='停用'?'停用':'待设置登录信息'}</span></td>
    <td class="mono">${esc(u.createdAt?new Date(u.createdAt).toLocaleDateString():'—')}</td>
    <td><div class="data-actions"><button class="button button-small" data-action="edit-user" data-id="${esc(u.id)}">${ico('edit')}编辑</button>
    ${self?'':'<button class="button button-small button-danger" aria-label="删除用户" data-action="delete-user" data-id="'+esc(u.id)+'">'+ico('trash')+'</button>'}</div></td></tr>`;
@@ -299,7 +287,7 @@ function userForm(cur){
   ['status','账号状态','正常','select',false,'正常::正常|停用::停用']
  ];
  const needsPassword=!cur||!cur.hasPassword;
- if(!self)fields.push(['password',needsPassword?'初始密码':'重置密码（可选）','','password',true,needsPassword?'12–128 个字符':'留空保留原密码，输入 12–128 个字符可重置']);
+ if(!self)fields.push(['password',needsPassword?'初始密码':'重置密码（可选）','','password',true,needsPassword?'12–128 个字符':'留空保留原密码，输入 12–128 个字符可重置','设置临时密码后，用户下次登录必须先修改密码。']);
  openForm(cur?'编辑用户':'添加用户',fields,cur||{},async body=>{
    if(!body.name||!body.username)throw Error('请填写姓名和用户名');
    if(!body.password)delete body.password;
@@ -307,7 +295,7 @@ function userForm(cur){
    if(self)await auth.check();
  },self?'当前账号仅可修改姓名和邮箱。请从右上角个人账号菜单修改密码。':'停用后用户无法登录。用户名和密码请通过安全方式交付给本人。');
  $('#f-name').required=true;
- Object.assign($('#f-username'),{required:true,pattern:auth.usernamePattern,maxLength:48,autocomplete:'off'});
+ Object.assign($('#f-username'),{required:true,pattern:'[A-Za-z0-9][A-Za-z0-9._\\x2d]{2,47}',maxLength:48,autocomplete:'off'});
  if(self){
   for(const key of ['username','role','status'])$('#f-'+key).disabled=true;
  }else{
