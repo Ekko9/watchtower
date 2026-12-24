@@ -24,6 +24,29 @@ SPEC.loader.exec_module(SETUP)
 
 
 class LinuxUpgradeTests(unittest.TestCase):
+    def test_self_check_rejects_non_temporary_database_before_setup(self):
+        temp_db = str(SETUP.WORK / "probe.sqlite3")
+        invalid_envs = [
+            {},
+            {"WATCH_SQLITE": "/opt/watch/data/watchtower.sqlite3"},
+            {"WATCH_SQLITE": temp_db, "WATCH_MYSQL_FILE": "/opt/watch/mysql.json"},
+            {"WATCH_SQLITE": temp_db, "WATCH_DB_TYPE": "mysql"},
+        ]
+        with patch.object(SETUP, "request") as request, patch.object(SETUP, "call") as call:
+            for env in invalid_envs:
+                with self.subTest(env=env), self.assertRaisesRegex(RuntimeError, "临时 SQLite"):
+                    SETUP.self_check_session(8080, env)
+            request.assert_not_called()
+            call.assert_not_called()
+
+    def test_service_health_checks_never_set_up_an_account(self):
+        replies = [{"status": "UP", "database": "MySQL"}, b"WATCHTOWER", b"x" * 501]
+        with patch.object(SETUP, "request", side_effect=replies) as request:
+            SETUP.check_health(8080, "MySQL")
+        self.assertEqual([c.args for c in request.call_args_list], [
+            (8080, "/api/health"), (8080, "/"), (8080, "/static/theme.css"),
+        ])
+
     def _upgrade_fixture(self, root, database="MySQL"):
         live = root / "python"
         stage = root / "stage"

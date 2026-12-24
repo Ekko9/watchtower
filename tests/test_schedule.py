@@ -54,7 +54,7 @@ class ScheduleTests(unittest.TestCase):
                 check_case(text)
 
     def test_manual_run_and_disable_during_run(self):
-        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, WATCH_MYSQL_FILE="", WATCH_SQLITE=tmp+"/db"):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, WATCH_DB_TYPE="sqlite", WATCH_PROMETHEUS_URL="", WATCH_SQLITE=tmp+"/db"):
             initialize()
             case = dict(id="local", name="local", enabled=True, nextRunAt="2099-01-01T00:00:00Z")
             with transaction() as db:

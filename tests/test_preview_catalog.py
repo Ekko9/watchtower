@@ -1,43 +1,20 @@
 """Offline API tests for the rule-based notification preview."""
 from datetime import datetime
-import json
-import os
-import tempfile
-import unittest
 from unittest.mock import patch
 
+from tests.test_auth import ApiCase
 from watchtower import db, main
 
 
-class PreviewCatalogTests(unittest.IsolatedAsyncioTestCase):
-    def setUp(self):
-        tmp = self.enterContext(tempfile.TemporaryDirectory())
-        self.enterContext(patch.dict(os.environ, WATCH_SQLITE=tmp + "/preview.db",
-                                     WATCH_MYSQL_FILE="", WATCH_JOBS="0"))
-        db.initialize()
+class PreviewCatalogTests(ApiCase):
+    async def asyncSetUp(self):
+        await self.initialize_admin()
         self.channel = next(c for c in main.channel_presets() if c["id"] == "wecom")
         for target in ("watchtower.notifications.send", "watchtower.monitor.probe",
                        "watchtower.monitor.query", "watchtower.alerting.query",
                        "requests.sessions.Session.request", "socket.socket.connect"):
             mock = self.enterContext(patch(target, side_effect=AssertionError(target)))
             self.addCleanup(mock.assert_not_called)
-
-    async def request(self, method, path, body=None, expected=200):
-        # Exercise FastAPI routing, validation and error handling without binding a port.
-        messages = []
-
-        async def receive():
-            return {"type": "http.request", "body": json.dumps(body).encode() if body else b""}
-
-        async def send(message):
-            messages.append(message)
-
-        await main.app({"type": "http", "method": method, "path": "/api/" + path,
-                        "query_string": b"", "headers": [(b"content-type", b"application/json")]},
-                       receive, send)
-        raw = b"".join(m.get("body", b"") for m in messages)
-        self.assertEqual(messages[0]["status"], expected, raw.decode())
-        return json.loads(raw) if raw else None
 
     async def catalog(self):
         return await self.request("GET", "channels/preview-scenarios")

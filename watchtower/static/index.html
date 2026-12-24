@@ -49,8 +49,10 @@
 .rule-panel .mono{overflow-wrap:anywhere}.rule-panel td:nth-child(2){max-width:245px}
 .route-tags{display:flex;flex-wrap:wrap;gap:4px;min-width:100px;max-width:205px}
 .route-tags .tag{overflow-wrap:anywhere;white-space:normal}
-</style><style>.sidebar{overflow-y:auto}.nav a{flex-shrink:0}.sidebar-bottom{padding-top:12px}@media(max-height:870px){.side-help{display:none}.nav a{height:34px}.workspace{margin:12px 3px}}</style><link rel="stylesheet" href="/static/cases.css?v=theme-20261222a"><link rel="stylesheet" href="/static/ops.css?v=host-view-20261222b"><link rel="stylesheet" href="/static/rules.css?v=theme-20261222a"><link rel="stylesheet" href="/static/delivery.css?v=theme-20261222a"><link rel="stylesheet" href="/static/theme.css?v=theme-20261222a"></head>
-<body><div class="app">
+</style><style>.sidebar{overflow-y:auto}.nav a{flex-shrink:0}.sidebar-bottom{padding-top:12px}@media(max-height:870px){.side-help{display:none}.nav a{height:34px}.workspace{margin:12px 3px}}</style><link rel="stylesheet" href="/static/cases.css?v=theme-20261222a"><link rel="stylesheet" href="/static/ops.css?v=host-view-20261222b"><link rel="stylesheet" href="/static/rules.css?v=theme-20261222a"><link rel="stylesheet" href="/static/delivery.css?v=theme-20261222a"><link rel="stylesheet" href="/static/theme.css?v=theme-20261222a">
+<style>body[data-locked] > :is(.app,#modalRoot,#toastWrap),body:not([data-locked]) > #authGate {display:none!important}</style>
+<link rel="stylesheet" href="/static/auth.css?v=auth-1"></head>
+<body data-locked><div class="app">
 <aside class="sidebar" id="sidebar">
   <div class="brand"><div class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 16.5 9 12l3 2.5 7-8M15 6.5h4v4"/></svg></div><div><div class="brand-name">WATCHTOWER</div><div class="brand-sub">SERVICE OBSERVABILITY</div></div></div>
   <div class="workspace"><i class="workspace-dot"></i><div class="workspace-copy"><div class="workspace-name">默认工作空间</div><div class="workspace-label">社区版 · 自托管</div></div><span class="workspace-caret">⌄</span></div>
@@ -65,15 +67,15 @@
     <a data-page="channels"><span class="nav-ic" data-icon="send"></span>通知配置</a>
    <a data-page="records"><span class="nav-ic" data-icon="history"></span>通知记录</a>
   </nav>
-  <div class="nav-spacer"></div><div class="nav-label">MANAGEMENT</div>
-  <nav class="nav">
+  <div class="nav-spacer admin-only"></div><div class="nav-label admin-only">MANAGEMENT</div>
+  <nav class="nav admin-only">
    <a data-page="users"><span class="nav-ic" data-icon="users"></span>用户与权限</a>
    <a data-page="audit"><span class="nav-ic" data-icon="history"></span>审计日志</a>
    <a data-page="settings"><span class="nav-ic" data-icon="settings"></span>Prometheus 配置</a>
   </nav>
   <div class="sidebar-bottom">
-   <div class="side-help"><div class="help-kicker">快速开始</div><div class="help-text">连接 Prometheus，配置第一个业务健康检查。</div><a class="help-link" data-go="settings">前往连接 →</a></div>
-   <div class="profile"><div class="avatar">WT</div><div class="profile-copy"><div class="profile-name">平台管理员</div><div class="profile-role">自托管工作空间</div></div><span class="profile-more">···</span></div>
+   <div class="side-help admin-only"><div class="help-kicker">快速开始</div><div class="help-text">连接 Prometheus，配置第一个业务健康检查。</div><a class="help-link" data-go="settings">前往连接 →</a></div>
+   <div class="profile"><div class="avatar" data-user-initial></div><div class="profile-copy"><div class="profile-name" data-user-name></div><div class="profile-role" data-user-role></div></div><button class="button button-small" type="button" data-logout>退出登录</button></div>
   </div>
 </aside>
 <main class="main">
@@ -86,21 +88,72 @@
   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3 6.7 6.7 0 0 0 21 12.8Z"/></svg><span>深色</span>
  </button>
 </div>
-<button class="top-button" id="refreshBtn" aria-label="刷新" title="刷新数据"><svg viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.05 9A7 7 0 0 1 18 6l2 6M4 12l2 6a7 7 0 0 0 11.95-3"/></svg></button><button class="top-button" aria-label="通知" data-go="alerts"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><i class="notify-dot"></i></button><span class="top-line"></span><div class="avatar" style="height:29px;width:29px;font-size:9px">WT</div></div></header>
+<button class="top-button" id="refreshBtn" aria-label="刷新" title="刷新数据"><svg viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.05 9A7 7 0 0 1 18 6l2 6M4 12l2 6a7 7 0 0 0 11.95-3"/></svg></button><button class="top-button" aria-label="通知" data-go="alerts"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><i class="notify-dot"></i></button><span class="top-line"></span>
+<details id="accountMenu">
+ <summary aria-label="个人账号" title="个人账号"><span class="avatar" data-user-initial></span><span data-user-name></span><span aria-hidden="true">⌄</span></summary>
+ <div class="account-popup"><strong data-user-name></strong><div><span data-username></span> · <span data-user-role></span></div>
+  <button type="button" id="changePassword">修改密码</button>
+  <button type="button" data-logout>退出登录</button>
+ </div>
+</details></div></header>
  <div class="content" id="content"><div class="skeleton card"></div></div>
 </main></div><div class="toast-wrap" id="toastWrap"></div><div id="modalRoot"></div>
-<script src="/static/cases.js?v=discovery-1"></script>
-<script src="/static/lists.js?v=discovery-1"></script>
-<script src="/static/rules.js?v=guide-3"></script>
+<main id="authGate">
+ <header class="auth-head"></header>
+ <section class="auth-card" aria-labelledby="authTitle">
+  <svg viewBox="0 0 430 55" class="auth-signal" aria-hidden="true" fill="none">
+   <defs><linearGradient id="signalFade"><stop stop-color="currentColor" stop-opacity="0"/><stop offset=".52" stop-color="currentColor"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>
+   <path d="M0 32H78l12-8 10 8h54l13-13 14 19 18-33 18 44 12-26 10 9h37l12-9 11 9h131" stroke="url(#signalFade)" stroke-width="2.2" stroke-linejoin="round"/>
+   <circle cx="277" cy="32" r="9" fill="currentColor" opacity=".15"/><circle cx="277" cy="32" r="3.5" fill="currentColor"/>
+  </svg>
+  <h1 id="authTitle">正在验证登录状态</h1>
+  <p id="authIntro" role="status"></p>
+  <form id="authForm" method="post" hidden>
+   <div id="setupFields" hidden>
+    <label class="auth-label">初始化码<input name="setupCode" type="password" autocomplete="one-time-code" placeholder="请输入服务器生成的初始化码" required disabled></label>
+    <details class="setup-guide"><summary>如何获取初始化码？</summary>
+     <p>在部署目录执行以下命令，初始化码 15 分钟内有效。</p>
+     <code>docker compose exec watchtower python -m watchtower.auth setup-code</code>
+     <p>使用 Python 直接部署时，在服务的运行环境中执行以下命令。</p>
+     <code>python -m watchtower.auth setup-code</code>
+    </details>
+    <label class="auth-label">姓名<input name="name" autocomplete="name" placeholder="请输入管理员姓名" maxlength="120" required disabled></label>
+   </div>
+   <label class="auth-label">用户名<input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="请输入用户名" maxlength="48" required></label>
+   <small id="usernameHint" hidden>用户名可用 3–48 位英文字母、数字、点、下划线或减号，以字母或数字开头。</small>
+   <label class="auth-label">密码<input name="password" type="password" autocomplete="current-password" placeholder="请输入密码" required></label>
+   <label class="auth-label" id="setupConfirm" hidden>确认密码<input name="confirmation" type="password" autocomplete="new-password" placeholder="再次输入密码" disabled required></label>
+   <p class="auth-error" role="alert" id="authError"></p>
+   <button class="button button-primary" type="submit" id="authSubmit">登录</button>
+  </form>
+  <button class="button" id="authRetry" type="button" hidden>重新连接</button>
+  <noscript>请开启 JavaScript 后重新加载页面。</noscript>
+ </section>
+</main>
+<dialog id="passwordDialog" aria-labelledby="passwordTitle">
+ <form id="passwordForm" method="post">
+  <h2 id="passwordTitle">修改密码</h2><p>修改后需要使用新密码重新登录。</p>
+  <input name="username" autocomplete="username" hidden>
+  <label class="auth-label">当前密码<input name="currentPassword" type="password" autocomplete="current-password" required></label>
+  <label class="auth-label">新密码<input name="newPassword" type="password" autocomplete="new-password" minlength="12" placeholder="12–128 个字符" required></label>
+  <label class="auth-label">确认新密码<input name="confirmation" type="password" autocomplete="new-password" placeholder="再次输入新密码" required></label>
+  <p id="passwordError" class="auth-error" role="alert"></p>
+  <footer><button type="button" id="cancelPassword" class="button">取消</button><button type="submit" class="button button-primary">保存新密码</button></footer>
+ </form>
+</dialog>
+<script src="/static/auth.js?v=auth-1"></script>
+<script src="/static/cases.js?v=auth-1"></script>
+<script src="/static/lists.js?v=auth-1"></script>
+<script src="/static/rules.js?v=auth-1"></script>
 <script src="/static/delivery.js?v=theme-20261222a"></script>
 <script src="/static/channels.js?v=guide-3"></script>
-<script src="/static/middleware.js?v=discovery-1"></script>
+<script src="/static/middleware.js?v=auth-1"></script>
 <script src="/static/ops.js?v=host-view-20261222b"></script>
 <script>
 const icons={grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/>',layers:'<path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/>',pulse:'<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',send:'<path d="m22 2-7 20-4-9-9-4 20-7ZM22 2 11 13"/>',users:'<path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM20 8v6M23 11h-6"/>',history:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/><path d="M12 7v5l4 2"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.6a7 7 0 0 1-1.6.9l-.3 1.8h-2.8l-.3-1.8a7 7 0 0 1-1.6-.9l-1.7.6L6.1 16l1.4-1.1a6 6 0 0 1 0-1.8L6.1 12l1.4-2.4 1.7.6a7 7 0 0 1 1.6-.9l.3-1.8h2.8l.3 1.8a7 7 0 0 1 1.6.9l1.7-.6 1.4 2.4-1.4 1.1a6 6 0 0 1-.1 1.9Z"/>',plus:'<path d="M12 5v14M5 12h14"/>',arrow:'<path d="M7 17 17 7M7 7h10v10"/>',check:'<path d="m5 12 4 4L19 6"/>',close:'<path d="m18 6-12 12M6 6l12 12"/>',server:'<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',activity:'<path d="M3 12h3l3-9 5 18 3-9h4"/>',zap:'<path d="m13 2-3 9h8L9 22l3-9H4l9-11Z"/>',alert:'<path d="m10.3 3.9-8.1 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.8-3.1l-8.1-14a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4m0 4h.01"/>',database:'<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.7 4 3 9 3s9-1.3 9-3V5M3 12c0 1.7 4 3 9 3s9-1.3 9-3"/>',bell:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>',edit:'<path d="m16 4 4 4M4 20l4-.9L19 8a2.8 2.8 0 0 0-4-4L4 15v5Z"/>',trash:'<path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v6m6-6v6"/>',play:'<path d="m9 6 11 6-11 6V6Z"/>',search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',terminal:'<path d="m4 17 6-6-6-6M12 19h8"/>',external:'<path d="M15 3h6v6m-11 5L21 3"/><path d="M19 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h6"/>',help:'<circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3m.1 4h.01"/>',cpu:'<rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 9h6v6H9zM9 1v4m6-4v4M9 19v4m6-4v4M1 9h4m-4 6h4m14-6h4m-4 6h4"/>',trend:'<path d="m3 17 6-6 4 4 8-9"/><path d="M15 6h6v6"/>',shield:'<path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="m9 12 2 2 4-4"/>',template:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h10M7 12h6M7 16h8"/>',key:'<circle cx="8" cy="15" r="5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7"/>',menu:'<path d="M4 6h16M4 12h16M4 18h16"/>'};
 function ico(k,cls=''){return '<svg class="'+cls+'" viewBox="0 0 24 24" aria-hidden="true">'+(icons[k]||icons.grid)+'</svg>'}
 document.querySelectorAll('[data-icon]').forEach(e=>e.innerHTML=ico(e.dataset.icon));
-const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])), api=async(path,options={})=>{const r=await fetch('/api'+path,{headers:{'Content-Type':'application/json','X-Actor':'admin',...(options.headers||{})},...options});if(r.status===204)return null;const t=await r.text();let j={};try{j=t?JSON.parse(t):{}}catch{}if(!r.ok)throw Error(j.message||j.error||(typeof j.detail==='string'?j.detail:'')||'请求失败 ('+r.status+')');return j};
+const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])), api=auth.api;
 let page='dashboard',overview=null,services=[],rules=[],alerts=[],channels=[],users=[],auditRows=[],promConfig={},infra={},searchTerm='',metricChoice='cpu';
 let selectedHost='';
 try{selectedHost=localStorage.getItem('watchtower.dashboardHost')||''}catch{}
@@ -110,9 +163,15 @@ function toast(msg,bad=false){const d=document.createElement('div');d.className=
 async function queryMetric(query){try{const r=await api('/prometheus/query?query='+encodeURIComponent(query));return r.ok?r.data||[]:[]}catch{return []}}
 let refreshSeq=0, lastRefresh=null;
 async function refresh(){
+ if(!auth.user)return;
  const seq=++refreshSeq;
  try{
-  const data=await Promise.all([api('/overview'),api('/services'),api('/rules'),api('/alerts'),api('/channels'),api('/users'),api('/audit?limit=6'),api('/settings/prometheus'),api('/subscriptions'),api('/templates'),api('/middleware-templates'),api('/rules/templates')]);
+  const data=await Promise.all([
+    api('/overview'),api('/services'),api('/rules'),api('/alerts'),
+    auth.viewer?[]:api('/channels'),auth.admin?api('/users'):[],auth.admin?api('/audit?limit=6'):[],
+    api('/settings/prometheus'),auth.viewer?[]:api('/subscriptions'),auth.viewer?[]:api('/templates'),
+    api('/middleware-templates'),api('/rules/templates')
+  ]);
   if(seq!==refreshSeq)return;
   const snapshot=['dashboard','network','middleware'].includes(page)?await loadInfrastructure(data[7],data[11]):null;
   if(seq!==refreshSeq)return;
@@ -132,6 +191,7 @@ setInterval(()=>{let d=new Date();$('#clock').textContent=d.toLocaleDateString('
 document.querySelectorAll('[data-page]').forEach(a=>a.addEventListener('click',()=>go(a.dataset.page)));
 function go(p){
    if(p==='templates')p='channels';
+ if(!auth.canView(p))return toast('当前账号无权访问此页面',true);
  if(p==='services'){caseView='list';caseId=''}
  if(p!=='dashboard'&&document.body.classList.contains('wall')){
   document.body.classList.remove('wall');if(document.fullscreenElement)document.exitFullscreen()
@@ -144,7 +204,7 @@ function go(p){
 }
 $('#mobileMenu').onclick=()=>$('#sidebar').classList.toggle('open');$('#refreshBtn').onclick=()=>$('#caseForm')?toast('请先保存或取消编辑'):refresh();
 function render(){
- if(!overview||page==='services'&&caseView==='edit'&&$('#caseForm'))return;
+ if(!auth.user||!overview||page==='services'&&caseView==='edit'&&$('#caseForm'))return;
  const root=$('#content');
    const views={dashboard,network:networkPage,middleware:middlewarePage,services:servicesPage,alerts:alertsPage,rules:rulesView,channels:channelsPage,subscriptions:subscriptionsPage,users:usersPage,audit:recordsPage,records:recordsPage,settings:settingsPage};
  document.body.classList.toggle('operations',['dashboard','network','rules','channels','subscriptions'].includes(page));
@@ -164,6 +224,7 @@ function routeMode(ids){
  return ids===undefined||ids.includes('*')?'all':ids.length?'selected':'none';
 }
 function routeSummary(ids){
+ if(auth.viewer)return '<span class="tag">仅运维人员和管理员可见</span>';
  const mode=routeMode(ids);
  if(mode==='none')return '<span class="tag">仅记录</span>';
  if(mode==='all'){
@@ -211,9 +272,47 @@ function alertsPage(){
 }
 function bindRoute(){$('.route-picker').onchange=updateRouteHint;updateRouteHint()}
 function usersPage(){
- const rows=filterRows(users).map(u=>'<tr><td><div class="service-name"><span class="avatar" style="height:28px;width:28px">'+esc((u.name||'?').slice(0,1))+'</span><div><div class="name-main">'+esc(u.name)+'</div><div class="name-sub">'+esc(u.email||'未填写邮箱')+'</div></div></div></td><td><span class="tag">'+esc(u.role||'查看者')+'</span></td><td><span class="tag tag-green">'+esc(u.status||'正常')+'</span></td><td><span class="mono">'+esc(u.createdAt?'加入于 '+new Date(u.createdAt).toLocaleDateString():'—')+'</span></td><td><div class="data-actions"><button class="button button-small" data-action="edit-user" data-id="'+esc(u.id)+'">'+ico('edit')+'编辑</button><button class="button button-small button-danger" data-action="delete-user" data-id="'+esc(u.id)+'">'+ico('trash')+'</button></div></td></tr>').join('');
- return head('ACCESS MANAGEMENT','用户与权限','管理工作空间成员及其平台角色。用户变更均记录在审计日志中。',btn('添加用户','new-user',true,'plus'))+
- '<div class="banner"><i class="banner-dot"></i><span class="banner-title">本地单管理员演示模式</span><span class="banner-copy">角色可配置。正式多用户登录和密码鉴权需要后续部署认证服务。</span></div><article class="card manager-panel">'+toolbar(true,'搜索用户姓名或邮箱')+'<table class="data"><thead><tr><th>用户</th><th>角色</th><th>账号状态</th><th>加入时间</th><th>操作</th></tr></thead><tbody>'+(rows||'<tr><td colspan="5" class="empty-table">没有匹配的用户。</td></tr>')+'</tbody></table></article>';
+ const rows=filterRows(users).map(u=>{
+  const self=u.id===auth.user.id;
+  const enabled=u.status==='正常'&&u.hasPassword&&u.username;
+  return `<tr><td><div class="service-name">
+   <span class="avatar">${esc((u.name||'?').slice(0,1))}</span>
+   <div><div class="name-main">${esc(u.name)}${self?' · 当前账号':''}</div>
+   <div class="name-sub">${esc(u.email||'未填写邮箱')}</div></div></div></td>
+   <td class="mono">${esc(u.username||'未设置')}</td>
+   <td><span class="tag">${esc(u.role||'查看者')}</span></td>
+   <td><span class="tag ${enabled?'tag-green':'tag-amber'}">${enabled?'正常':u.status==='停用'?'停用':'待设置登录信息'}</span></td>
+   <td class="mono">${esc(u.createdAt?new Date(u.createdAt).toLocaleDateString():'—')}</td>
+   <td><div class="data-actions"><button class="button button-small" data-action="edit-user" data-id="${esc(u.id)}">${ico('edit')}编辑</button>
+   ${self?'':'<button class="button button-small button-danger" aria-label="删除用户" data-action="delete-user" data-id="'+esc(u.id)+'">'+ico('trash')+'</button>'}</div></td></tr>`;
+ }).join('');
+ return head('ACCESS MANAGEMENT','用户与权限','管理员可管理账号与系统配置，运维人员可维护探测和告警，查看者仅可查看监控数据。',btn('添加用户','new-user',true,'plus'))+
+  '<article class="card manager-panel"><div class="toolbar"><input class="search" id="searchInput" aria-label="搜索用户" placeholder="搜索姓名、用户名或邮箱" value="'+esc(searchTerm)+'"></div><div class="log-scroll"><table class="data"><thead><tr><th>用户</th><th>用户名</th><th>角色</th><th>账号状态</th><th>加入时间</th><th>操作</th></tr></thead><tbody>'+(rows||'<tr><td colspan="6" class="empty-table">没有匹配的用户。</td></tr>')+'</tbody></table></div></article>';
+}
+function userForm(cur){
+ const self=!!cur&&cur.id===auth.user.id;
+ const fields=[
+  ['name','姓名','','text',false,'例如：张明'],
+  ['email','电子邮箱（可选）','','email',false,'user@example.com'],
+  ['username','用户名','','text',true,'输入唯一用户名','3–48 位英文字母、数字、点、下划线或减号，以字母或数字开头。'],
+  ['role','角色','查看者','select',false,'管理员::管理员|运维人员::运维人员|查看者::查看者'],
+  ['status','账号状态','正常','select',false,'正常::正常|停用::停用']
+ ];
+ const needsPassword=!cur||!cur.hasPassword;
+ if(!self)fields.push(['password',needsPassword?'初始密码':'重置密码（可选）','','password',true,needsPassword?'12–128 个字符':'留空保留原密码，输入 12–128 个字符可重置']);
+ openForm(cur?'编辑用户':'添加用户',fields,cur||{},async body=>{
+   if(!body.name||!body.username)throw Error('请填写姓名和用户名');
+   if(!body.password)delete body.password;
+   await api('/users'+(cur?'/'+encodeURIComponent(cur.id):''),{method:cur?'PUT':'POST',body:JSON.stringify(body)});
+   if(self)await auth.check();
+ },self?'当前账号仅可修改姓名和邮箱。请从右上角个人账号菜单修改密码。':'停用后用户无法登录。用户名和密码请通过安全方式交付给本人。');
+ $('#f-name').required=true;
+ Object.assign($('#f-username'),{required:true,pattern:auth.usernamePattern,maxLength:48,autocomplete:'off'});
+ if(self){
+  for(const key of ['username','role','status'])$('#f-'+key).disabled=true;
+ }else{
+  Object.assign($('#f-password'),{required:needsPassword,minLength:12,maxLength:128,autocomplete:'new-password'});
+ }
 }
 function settingsPage(){
  return head('DATA SOURCE','Prometheus 配置','接入 Prometheus HTTP API 查询实时业务指标，并驱动阈值告警。','<button class="button button-soft" data-action="test-prom">'+ico('activity')+'测试连接</button>')+
@@ -230,7 +329,7 @@ function settingsPage(){
 
 function field(name,label,val='',kind='text',full=false,placeholder='',hint=''){const ident='f-'+name;let x=kind==='textarea'?'<textarea id="'+ident+'" name="'+name+'" placeholder="'+esc(placeholder)+'">'+esc(val)+'</textarea>':kind==='select'?'<select id="'+ident+'" name="'+name+'">'+(Array.isArray(placeholder)?placeholder:String(placeholder).split('|').map(v=>v.split('::'))).map(z=>{return '<option value="'+esc(z[0])+'" '+(String(val)===z[0]?'selected':'')+'>'+esc(z[1]||z[0])+'</option>'}).join('')+'</select>':kind==='checkbox'?'<label style="display:flex;align-items:center;gap:9px;margin-top:8px"><button type="button" class="switch '+(val?'on':'')+'" data-switch-input="'+ident+'"></button><input id="'+ident+'" name="'+name+'" type="checkbox" style="display:none" '+(val?'checked':'')+'><span style="font-size:10px">启用此配置</span></label>':'<input id="'+ident+'" name="'+name+'" type="'+kind+'" '+(kind==='number'?'step="any" ':' ')+'value="'+esc(val)+'" placeholder="'+esc(placeholder)+'">';return '<div class="field '+(full?'full':'')+'"><label for="'+ident+'">'+label+'</label>'+x+(hint?'<div class="field-hint">'+hint+'</div>':'')+'</div>'}
 function openForm(title,fields,initial,onSave,help=''){const html=fields.map(f=>f[3]==='route'?routePicker(f[2]):field(f[0],f[1],initial?.[f[0]]??f[2]??'',f[3]||'text',!!f[4],f[5]||'',f[6]||'')).join('');$('#modalRoot').innerHTML='<div class="modal-backdrop" id="modalBackdrop"><form class="modal" id="editForm"><div class="modal-head"><div class="modal-title">'+esc(title)+'</div><button class="modal-close" type="button" data-action="close-modal">'+ico('close')+'</button></div><div class="modal-body"><div class="form-grid">'+html+'</div>'+(help?'<div class="helper-note" style="margin-top:12px">'+help+'</div>':'')+'</div><div class="modal-foot"><button class="button" type="button" data-action="close-modal">取消</button><button class="button button-primary" type="submit">保存</button></div></form></div>';
- $('#editForm').onsubmit=async e=>{e.preventDefault();const body={};for(const f of fields){if(f[3]==='route'){body.channelIds=readRoute();if(!body.channelIds.length&&$('input[name="routeMode"]:checked').value==='selected'){toast('请勾选通知渠道或切换通知方式',true);return}continue}const el=document.getElementById('f-'+f[0]);body[f[0]]=el.type==='checkbox'?el.checked:el.type==='password'?el.value:el.value.trim()}const submit=e.currentTarget.querySelector('button[type=submit]');if(submit.disabled)return;submit.disabled=true;try{await onSave(body);$('#modalRoot').innerHTML='';searchTerm='';await refresh();toast('保存成功')}catch(err){toast(err.message,true)}finally{submit.disabled=false}};
+ $('#editForm').onsubmit=async e=>{e.preventDefault();const body={};for(const f of fields){if(f[3]==='route'){body.channelIds=readRoute();if(!body.channelIds.length&&$('input[name="routeMode"]:checked').value==='selected'){toast('请勾选通知渠道或切换通知方式',true);return}continue}const el=document.getElementById('f-'+f[0]);body[f[0]]=el.type==='checkbox'?el.checked:el.type==='password'?el.value:el.value.trim()}if(body.password){const count=Array.from(body.password).length;if(count<12||count>128||!body.password.trim()){toast('密码须为 12–128 个字符，不能全为空白',true);return}}const submit=e.currentTarget.querySelector('button[type=submit]');if(submit.disabled)return;submit.disabled=true;try{await onSave(body);$('#modalRoot').innerHTML='';searchTerm='';await refresh();toast('保存成功')}catch(err){toast(err.message,true)}finally{submit.disabled=false}};
  $('#modalBackdrop').onclick=e=>{if(e.target.id==='modalBackdrop')$('#modalRoot').innerHTML=''};}
 function askDelete(name,doDelete,verb='删除'){$('#modalRoot').innerHTML='<div class="modal-backdrop" id="modalBackdrop"><div class="modal" style="width:min(390px,100%)"><div class="modal-head"><div class="modal-title">确认'+verb+'</div><button class="modal-close" data-action="close-modal">'+ico('close')+'</button></div><div class="modal-body"><div style="font-size:11px;line-height:1.8;color:var(--wt-secondary)">即将'+verb+'「<b style="color:var(--wt-text)">'+esc(name)+'</b>」。此操作会记录在审计日志中。</div></div><div class="modal-foot"><button class="button" data-action="close-modal">取消</button><button class="button button-primary" id="confirmDelete">确认'+verb+'</button></div></div></div>';$('#confirmDelete').onclick=async()=>{try{$('#confirmDelete').disabled=true;await doDelete();$('#modalRoot').innerHTML='';await refresh();toast('已'+verb)}catch(e){if($('#confirmDelete'))$('#confirmDelete').disabled=false;toast(e.message,true)}}}
 document.addEventListener('click',async e=>{
@@ -262,8 +361,7 @@ document.addEventListener('click',async e=>{
    return
  }
  if(a==='delete-channel'){askDelete(item(channels)?.name||id,()=>api('/channels/'+encodeURIComponent(id),{method:'DELETE'}));return}
- if(a==='new-user'||a==='edit-user'){
-  const cur=a==='edit-user'?item(users):null;openForm(cur?'编辑用户':'添加用户',[['name','姓名','','text',false,'例如：张明'],['email','电子邮箱','','email',false,'user@example.com'],['role','角色','查看者','select',false,'管理员::管理员|运维人员::运维人员|查看者::查看者'],['status','账号状态','正常','select',false,'正常::正常|停用::停用']],cur||{},async b=>{await api('/users'+(cur?'/'+encodeURIComponent(cur.id):''),{method:cur?'PUT':'POST',body:JSON.stringify(b)})},'此页面提供用户信息与角色管理示例。独立账户登录、密码管理和角色鉴权需在部署时集成身份认证系统。');return}
+ if(a==='new-user'||a==='edit-user'){userForm(a==='edit-user'?item(users):null);return}
  if(a==='delete-user'){askDelete(item(users)?.name||id,()=>api('/users/'+encodeURIComponent(id),{method:'DELETE'}));return}
  if(a==='test-prom'){const r=await api('/settings/prometheus/test',{method:'POST',body:JSON.stringify(promDraft())});promStatus(r.ok,r.message);if(r.ok)toast(r.message);return}
  if(a==='save-prom'){await saveProm();toast('Prometheus 配置已保存');return}
@@ -297,5 +395,5 @@ window.addEventListener('storage', event => {
   if (event.key === themeKey || event.key === null) applyTheme(event.newValue);
 });
 document.addEventListener('input',e=>{if(e.target.id==='searchInput'){pageNumber=1;searchTerm=e.target.value;const pos=e.target.selectionStart;render();const n=$('#searchInput');if(n){n.focus();n.setSelectionRange(pos,pos)}}});
-refresh();setInterval(()=>{if(['dashboard','network','middleware','alerts'].includes(page)&&!$('#modalBackdrop')&&!$('details[open]')&&document.activeElement?.tagName!=='INPUT')refresh()},30000);
+auth.start();setInterval(()=>{if(auth.user&&['dashboard','network','middleware','alerts'].includes(page)&&!$('#modalBackdrop')&&!$('details[open]')&&document.activeElement?.tagName!=='INPUT')refresh()},30000);
 </script></body></html>

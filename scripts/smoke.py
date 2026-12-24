@@ -3,9 +3,11 @@ import argparse
 import base64
 import contextlib
 import hmac
+import http.cookiejar
 import http.server
 import json
 import os
+import secrets
 import sys
 from pathlib import Path
 import subprocess
@@ -71,12 +73,17 @@ def run(port, openssl=None):
             state["webhooks"].append(body)
             return self.reply(200, {"code": 0})
 
+    origin = f"http://127.0.0.1:{port}"
+    browser = urllib.request.build_opener(urllib.request.ProxyHandler({}),
+                                          urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+
     def request(path, method="GET", payload=None):
         data = json.dumps(payload).encode() if payload is not None else None
-        req = urllib.request.Request(f"http://127.0.0.1:{port}" + path, data=data, method=method)
+        req = urllib.request.Request(origin + path, data=data, method=method)
         req.add_header("Content-Type", "application/json")
+        req.add_header("Origin", origin)
         try:
-            with urllib.request.urlopen(req, timeout=25) as response:
+            with browser.open(req, timeout=25) as response:
                 body = response.read()
                 return json.loads(body) if body and path.startswith("/api") else body
         except urllib.error.HTTPError as exc:
@@ -100,7 +107,8 @@ def run(port, openssl=None):
             threading.Thread(target=receiver.serve_forever, daemon=True).start()
             fixture = f"http://127.0.0.1:{receiver.server_port}"
             env = os.environ.copy()
-            env.update(WATCH_SQLITE=str(Path(location)/"smoke.sqlite3"), WATCH_JOBS="1",
+            env.update(WATCH_DB_TYPE="sqlite", WATCH_PROMETHEUS_URL="", WATCH_COOKIE_SECURE="0",
+                       WATCH_SQLITE=str(Path(location)/"smoke.sqlite3"), WATCH_JOBS="1",
                        WATCH_INTERVAL="0.75", PYTHONPATH=str(ROOT), PYTHONUTF8="1")
             env.pop("WATCH_MYSQL_FILE", None)
             if options:
@@ -110,8 +118,21 @@ def run(port, openssl=None):
                 cwd=location, env=env, stdout=log, stderr=subprocess.STDOUT,
             )
             try:
-                wait("应用启动并创建示例数据", lambda: request("/api/overview")["totalServices"] == 4, 70)
+                wait("应用启动", lambda: request("/api/health")["status"] == "UP", 70)
                 assert b"WATCHTOWER" in request("/")
+                assert not request("/api/auth/status")["configured"]
+                code = subprocess.check_output(
+                    [sys.executable, "-m", "watchtower.auth", "setup-code"],
+                    cwd=location, env=env, text=True, encoding="utf8", timeout=20,
+                ).strip()
+                credentials = {"username": "smoke-admin", "password": secrets.token_urlsafe(24)}
+                setup = request("/api/auth/setup", "POST", dict(credentials, setupCode=code, name="烟测管理员"))
+                assert setup["authenticated"] and setup["user"]["role"] == "管理员"
+                request("/api/auth/logout", "POST")
+                assert not request("/api/auth/status")["authenticated"]
+                assert request("/api/auth/login", "POST", credentials)["authenticated"]
+                assert request("/api/overview")["totalServices"] == 4
+                print("PASS 首次初始化、退出、密码登录与示例数据读取", flush=True)
                 assert all(c.get("id") for c in request("/api/channels"))
                 catalog = request("/api/channels/preview-scenarios")
                 assert len(catalog["templates"]) == 8
@@ -134,11 +155,14 @@ def run(port, openssl=None):
                 assert not state["webhooks"] and not wecom
                 print("PASS 通知配置 8 种方式、8 个模板、3 种状态、旧版及自定义格式预览，无实际发送", flush=True)
                 # User CRUD also tests audit serialization for the browser.
-                user = request("/api/users", "POST", {"name": "测试用户", "role": "查看者", "email": "fixture@example.invalid"})
+                user = request("/api/users", "POST", {"name": "测试用户", "role": "查看者",
+                               "email": "fixture@example.invalid", "username": "smoke-viewer",
+                               "status": "正常", "password": secrets.token_urlsafe(24)})
                 user_uri = "/api/users/" + user["id"]
                 assert request(user_uri, "PUT", {"name": "测试用户（已编辑）"})["name"].endswith("已编辑）")
                 request(user_uri, "DELETE")
-                assert any(a["action"] == "删除" for a in request("/api/audit"))
+                assert any(a["action"] == "删除" and a["actor"] == credentials["username"]
+                           for a in request("/api/audit"))
                 print("PASS 用户增删改和审计", flush=True)
                 hooks = {c["id"]: c for c in request("/api/channels")}
                 assert not hooks["wecom"]["enabled"] and not hooks["smtp"]["enabled"]

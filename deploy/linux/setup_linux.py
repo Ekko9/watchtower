@@ -4,10 +4,12 @@ import argparse
 import grp
 import datetime
 import getpass
+import http.cookiejar
 import ipaddress
 import json
 import os
 import pwd
+import secrets
 import shutil
 import socket
 import sqlite3
@@ -46,11 +48,13 @@ def ctl(*args, check=True):
     return subprocess.run(['systemctl', *args], check=check, timeout=100)
 
 
-def request(port, route, data=None):
-    url = f'http://127.0.0.1:{port}' + route
+def request(port, route, data=None, *, opener=HTTP):
+    origin = f'http://127.0.0.1:{port}'
     payload = json.dumps(data).encode() if data is not None else None
-    req = urllib.request.Request(url, data=payload, headers={'Content-Type':'application/json'})
-    with HTTP.open(req,timeout=12) as r:
+    req = urllib.request.Request(origin + route, data=payload, headers={'Content-Type':'application/json'})
+    if payload is not None:
+        req.add_header('Origin', origin)
+    with opener.open(req,timeout=12) as r:
         return json.load(r) if route.startswith('/api/') else r.read()
 
 
@@ -68,8 +72,29 @@ def check_health(port, dbtype, child=None):
     raise RuntimeError('健康检查失败，请查看 journalctl -u watchalert -n 60')
 
 
+def self_check_session(port, env):
+    """Create an administrator in the temporary SQLite database only."""
+    require(env.get('WATCH_SQLITE') == str(WORK/'probe.sqlite3') and not env.get('WATCH_MYSQL_FILE')
+            and env.get('WATCH_DB_TYPE', 'sqlite') == 'sqlite',
+            '自检只能使用临时 SQLite 数据库')
+    try:
+        request(port, '/api/overview')
+    except urllib.error.HTTPError as exc:
+        require(exc.code == 401, '未登录访问大屏时应返回 401')
+    else:
+        raise RuntimeError('大屏接口允许匿名访问')
+    code = call(PY, '-B', '-m', 'watchtower.auth', 'setup-code', cwd=STAGE, env=env,
+                stdout=subprocess.PIPE, text=True, timeout=15).stdout.strip()
+    session = urllib.request.build_opener(urllib.request.ProxyHandler({}),
+                                         urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+    account = dict(username='self-check', name='离线自检', password=secrets.token_urlsafe(24), setupCode=code)
+    request(port, '/api/auth/setup', account, opener=session)
+    require(request(port, '/api/auth/status', opener=session).get('authenticated'), '登录会话未生效')
+    return session
+
+
 def stage_and_test():
-    print('正在离线安装依赖并验证页面、SQLite 和 HttpRunner…', flush=True)
+    print('正在离线安装依赖并验证页面、登录、SQLite 和 HttpRunner…', flush=True)
     shutil.copytree(PACKAGE/'app',STAGE)
     shutil.copyfile(PACKAGE/'entry.py',STAGE/'entry.py')
     call(PY, '-I','-m','pip','--isolated','install','--no-index','--no-deps','--no-compile',
@@ -87,7 +112,8 @@ def stage_and_test():
                                  pass_fds=(sock.fileno(),),cwd=STAGE,env=env)
         try:
             check_health(port,'SQLite',child)
-            require(len(request(port,'/api/channels/preview-scenarios')['templates'])>=8,'内置模板缺失')
+            session = self_check_session(port, env)
+            require(len(request(port,'/api/channels/preview-scenarios',opener=session)['templates'])>=8,'内置模板缺失')
             case = 'config:\n  name: self-check\n  base_url: http://127.0.0.1:' + str(port) + """
 teststeps:
   - name: health
@@ -100,8 +126,8 @@ teststeps:
       - eq: [body.status, UP]
 """
             service = request(port,'/api/services',dict(name='self-check',engine='httprunner',
-                              testYaml=case, enabled=False, channelIds=[]))
-            result=request(port,'/api/services/'+service['id']+'/run',{})
+                              testYaml=case, enabled=False, channelIds=[]), opener=session)
+            result=request(port,'/api/services/'+service['id']+'/run',{},opener=session)
             require(result['status']=='正常','HttpRunner 用例未通过')
             try:
                 fake=urllib.request.Request(f'http://127.0.0.1:{port}/',headers={'Origin':'https://outside.invalid'})
@@ -152,10 +178,10 @@ def configure(args):
     require(1024 <= port <= 65535, '端口范围 1024 到 65535')
     acl=args.allow or ask('允许访问的管理机 IPv4 或 CIDR，多个用逗号分隔','127.0.0.1')
     allowed=[ipaddress.IPv4Network(x.strip(),strict=False) for x in acl.split(',')]
-    require(all(n.prefixlen>0 for n in allowed), '平台无内置登录，请指定可信管理网段')
+    require(all(n.prefixlen>0 for n in allowed), '请指定可信管理机或管理网段，不能向所有来源开放')
     bind='127.0.0.1' if all(n.is_loopback for n in allowed) else '0.0.0.0'
     if bind!='127.0.0.1':
-        print('访问仅限白名单内管理机和本机，跨网请使用带认证的 HTTPS 入口。')
+        print('访问仅限白名单内管理机和本机，远程登录请使用 HTTPS 入口或 SSH 隧道。')
     allowed=list(dict.fromkeys(['127.0.0.1/32']+[str(n) for n in allowed]))
     prom=args.prometheus or ask('Prometheus 根地址，off 表示稍后在页面设置','off')
     if prom!='off':
@@ -213,6 +239,16 @@ if os.environ['WATCH_PROM_INIT'] != 'off':
          user='watchalert',group='watchalert',extra_groups=[],umask=0o077)
 
 
+def print_setup_help():
+    print('若首页提示创建首位管理员，请在服务器执行以下命令，并在 15 分钟内填写初始化码。')
+    if CFG.is_file():
+        print("sudo -u watchalert sh -c 'cd /opt/watch/python && set -a && . /opt/watch/watchtower.env && "
+              "exec ./runtime/bin/python3.12 -B -m watchtower.auth setup-code'")
+    else:
+        print("cd /opt/watch/python && sudo -u watchalert env WATCH_MYSQL_FILE=/opt/watch/mysql.json "
+              "/opt/watch/.venv/bin/python -B -m watchtower.auth setup-code")
+
+
 def upgrade():
     require(LIVE.is_dir() and not LIVE.is_symlink() and UNIT.is_file(), '未找到 /opt/watch/python 下的现有安装')
     require(ctl('is-active','--quiet','watchalert',check=False).returncode==0,'升级前请确保旧服务正在运行')
@@ -256,6 +292,7 @@ def upgrade():
         print('升级中止，原程序已恢复。升级脚本未备份或回写数据库。',flush=True)
         raise
     print('升级成功，数据库配置与入口配置保持原样。')
+    print_setup_help()
 
 
 def install(settings):
@@ -318,6 +355,7 @@ def install(settings):
     print('安装成功，数据库为', 'MySQL' if mysql else 'SQLite')
     print('页面地址',f'http://{"127.0.0.1" if bind=="127.0.0.1" else "服务器IPv4"}:{port}/')
     print('授权来源',','.join(networks),'。入口配置见',CFG)
+    print_setup_help()
     print('请在页面测试 Prometheus 连接。日志命令 journalctl -u watchalert -n 60')
 
 

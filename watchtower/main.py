@@ -10,9 +10,10 @@ from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 
-from . import alerting, infrastructure, monitor, notifications as notify, probe_rules, records, schedule
+from . import access, alerting, auth, infrastructure, monitor, notifications as notify, probe_rules, records, schedule
 from .probe import check_case
 from .rule_catalog import RULE_TEMPLATES, preview_scope
 from fastapi.staticfiles import StaticFiles
@@ -44,7 +45,9 @@ async def lifespan(app):
 app = FastAPI(title="Watchtower", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 
 
+app.add_middleware(access.AccessPolicy)
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
+app.include_router(auth.router)
 app.include_router(infrastructure.router)
 app.include_router(records.router)
 
@@ -52,6 +55,12 @@ app.include_router(records.router)
 @app.exception_handler(HTTPException)
 async def error(request, exc):
     return JSONResponse({"message": exc.detail}, status_code=exc.status_code)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request, exc):
+    # The default validation response includes the rejected request body.
+    return JSONResponse({"message": "请检查请求参数和 JSON 格式"}, status_code=422)
 
 
 @app.exception_handler(ValueError)
@@ -65,7 +74,7 @@ def check(condition, message, status=400):
 
 
 def actor(request):
-    return request.headers.get("X-Actor", "平台管理员")[:100]
+    return request.state.user["username"]
 
 
 @app.get("/")
@@ -82,9 +91,9 @@ def health():
 
 
 @app.get("/api/overview")
-def overview():
+def overview(request: Request):
     with transaction() as db:
-        services = db.items("service")
+        services = [access.visible_service(request, s) for s in db.items("service")]
         names = {s["id"]: s["name"] for s in services if s.get("status") != "演示中"}
         latest = db.execute("SELECT service_id,finished,status,latency FROM probe_runs ORDER BY id DESC LIMIT 30")
         runs = [dict(row, name=names[row["service_id"]]) for row in reversed(latest) if row["service_id"] in names]
@@ -111,9 +120,15 @@ def history(metric: str = "cpu"):
 
 
 @app.get("/api/prometheus/query")
-def promql(query: str):
+def promql(query: str, request: Request):
     check(0 < len(query) <= 2048, "请检查 PromQL 长度")
-    return monitor.query(monitor.config(), query)
+    cfg = monitor.config()
+    if request.state.user["role"] != auth.ADMIN:
+        allowed = {cfg.get(key) for key in ("cpu", "memory", "disk")}
+        allowed.update(t["query"] for t in RULE_TEMPLATES
+                       if t["id"] in ("cpu_usage", "memory_usage", "disk_usage"))
+        check(query in allowed, "仅支持查询大屏资源指标", 403)
+    return monitor.query(cfg, query)
 
 
 def public(kind, item):
@@ -145,8 +160,11 @@ def draft(old, changes):
 
 
 @app.get("/api/settings/prometheus")
-def settings():
-    return public("settings", monitor.config())
+def settings(request: Request):
+    cfg = monitor.config()
+    if request.state.user["role"] != auth.ADMIN:
+        return {k: cfg.get(k) for k in ("enabled", "cpu", "memory", "disk", "label")}
+    return public("settings", cfg)
 
 
 @app.post("/api/settings/prometheus/test")
@@ -198,9 +216,13 @@ def channel_preview_scenarios():
 
 
 @app.get("/api/alerts")
-def alerts():
+def alerts(request: Request):
     with transaction() as db:
-        return db.items("alert")
+        items = db.items("alert")
+        if request.state.user["role"] == auth.VIEWER:
+            for item in items:
+                item.pop("reason", None)
+        return items
 
 
 @app.post("/api/alerts/{key}/ack")
@@ -373,9 +395,14 @@ def kind_of(collection):
 
 
 @app.get("/api/{collection}")
-def listing(collection: str):
+def listing(collection: str, request: Request):
     kind = kind_of(collection)
     with transaction() as db:
+        if kind == "user":
+            accounts = {c["id"]: c for c in db.items("credential")}
+            return [auth.public_user(u, accounts.get(u["id"])) for u in db.items(kind)]
+        if kind == "service":
+            return [access.visible_service(request, d) for d in db.items(kind)]
         return [public(kind, d) for d in db.items(kind)]
 
 
@@ -386,11 +413,20 @@ def save(collection, request, changes, key=None):
         key = changes.get("id", uuid.uuid4().hex[:12])
     check(isinstance(key, str) and re.fullmatch(r"[a-zA-Z0-9_-]{1,60}", key), "ID 无效")
     with transaction() as db:
+        if kind == "user":
+            auth.lock_accounts(db)
+            auth.require_current_session(db, request)
+            auth.check_user_key(db, key)
         old = db.get(kind, key)
         if creating:
             check(not old, "ID 已存在", 409)
         else:
             check(old, "记录不存在", 404)
+        if kind == "user":
+            user = auth.save_user(db, key, changes, request.state.user)
+            action = "创建" if creating else "重置密码" if changes.get("password") else "编辑"
+            db.log(action, "用户 · " + user["name"], user["username"], actor(request))
+            return user
         if kind == "channel":
             for k in notify.SECRETS:
                 if changes.get(k) == notify.MASK:
@@ -430,10 +466,14 @@ def update(collection: str, key: str, request: Request, body: dict):
 def delete(collection: str, key: str, request: Request):
     kind = kind_of(collection)
     with transaction() as db:
+        if kind == "user":
+            auth.lock_accounts(db)
+            auth.require_current_session(db, request)
+            auth.check_user_key(db, key)
         old = db.get(kind, key)
         check(old, "记录不存在", 404)
         if kind == "user":
-            check(len(db.items(kind)) > 1, "至少保留一个用户", 409)
+            auth.delete_user(db, key, request.state.user)
         if kind == "channel":
             for parent in ("rule", "service", "subscription"):
                 for row in db.items(parent):

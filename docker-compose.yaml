@@ -1,0 +1,40 @@
+name: watchtower-monitor
+services:
+  watchtower:
+    image: watchtower-monitor:2026.12.24-5
+    platform: linux/amd64
+    pull_policy: never
+    restart: unless-stopped
+    init: true
+    ports:
+      - "${WATCH_BIND:-127.0.0.1}:${WATCH_PORT:-8080}:8080"
+    environment:
+      WATCH_DB_TYPE: "${DB_TYPE:?请在 .env 中指定 DB_TYPE 为 sqlite 或 mysql}"
+      WATCH_DB_HOST: "${DB_HOST:-}"
+      WATCH_DB_PORT: "${DB_PORT-3306}"
+      WATCH_DB_NAME: "${DB_NAME:-}"
+      WATCH_DB_USER: "${DB_USER:-}"
+      WATCH_DB_PASSWORD: "${DB_PASSWORD:-}"
+      WATCH_DB_SSL_CA_BASE64: "${DB_SSL_CA_BASE64:-}"
+      WATCH_PROMETHEUS_URL: "${PROMETHEUS_URL:-}"
+      WATCH_JOBS: "${WATCH_JOBS:-1}"
+      WATCH_INTERVAL: "${WATCH_INTERVAL:-30}"
+      WATCH_COOKIE_SECURE: "${WATCH_COOKIE_SECURE:-0}"
+    volumes:
+      - watchtower-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,noexec,mode=1777,size=128m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 45s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  watchtower-data:

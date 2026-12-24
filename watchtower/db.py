@@ -1,11 +1,15 @@
 """Storage compatible with the existing MySQL schema. SQLite for local runs."""
+import base64
+import binascii
 import json
 import os
 import sqlite3
+import ssl
 import threading
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import pymysql
 
@@ -17,10 +21,57 @@ def now():
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
+def mysql_config():
+    """Prefer the explicit Compose backend. Keep file-based native deployments compatible."""
+    backend = os.getenv("WATCH_DB_TYPE")
+    if backend is None:
+        path = os.getenv("WATCH_MYSQL_FILE")
+        return json.loads(Path(path).read_text(encoding="utf8")) if path else None
+    backend = backend.strip().lower()
+    if backend == "sqlite":
+        return None
+    if backend != "mysql":
+        raise ValueError("DB_TYPE 只能是 sqlite 或 mysql")
+    cfg = {}
+    for field, key in (("host", "DB_HOST"), ("database", "DB_NAME"), ("user", "DB_USER"),
+                       ("password", "DB_PASSWORD")):
+        value = os.getenv("WATCH_" + key, "")
+        if field != "password":
+            value = value.strip()
+        if not value:
+            raise ValueError(f"MySQL 模式需要在 .env 中填写 {key}")
+        cfg[field] = value
+    port = os.getenv("WATCH_DB_PORT", "3306").strip()
+    if not port.isascii() or not port.isdigit() or not 1 <= len(port) <= 5 or not 1 <= int(port) <= 65535:
+        raise ValueError("DB_PORT 应为 1 至 65535 的整数")
+    cfg["port"] = int(port)
+    # A custom CA enables verified TLS without mounting a separate PEM file.
+    ca = os.getenv("WATCH_DB_SSL_CA_BASE64", "").strip()
+    if ca:
+        try:
+            pem = base64.b64decode(ca, validate=True).decode("ascii")
+            cfg["ssl"] = ssl.create_default_context(cadata=pem)
+        except (binascii.Error, ValueError, ssl.SSLError):
+            raise ValueError("DB_SSL_CA_BASE64 应填写 MySQL CA 证书 PEM 文件的单行 Base64") from None
+    return cfg
+
+
+def initial_prometheus_url():
+    url = os.getenv("WATCH_PROMETHEUS_URL", "").strip().rstrip("/")
+    if url:
+        try:
+            parts = urlsplit(url)
+            if (parts.scheme not in ("http", "https") or not parts.hostname or parts.username is not None
+                    or parts.query or parts.fragment or parts.port == 0 or any(c.isspace() for c in url)):
+                raise ValueError()
+        except ValueError:
+            raise ValueError("PROMETHEUS_URL 请填写不带凭据和查询参数的 HTTP(S) 根地址") from None
+    return url
+
+
 def connect():
-    if os.getenv("WATCH_MYSQL_FILE"):
-        path = Path(os.environ["WATCH_MYSQL_FILE"])
-        cfg = json.loads(path.read_text(encoding="utf8"))
+    cfg = mysql_config()
+    if cfg is not None:
         return pymysql.connect(**cfg, charset="utf8mb4", connect_timeout=5, read_timeout=10,
                                write_timeout=10, cursorclass=pymysql.cursors.DictCursor)
     path = Path(os.environ.get("WATCH_SQLITE", "data/watchtower.sqlite3"))
@@ -121,9 +172,12 @@ def initialize():
             db.execute("CREATE INDEX IF NOT EXISTS probe_case ON probe_runs(service_id,id)")
         if not db.get("settings", "prometheus"):
             defaults = json.loads((ROOT / "defaults.json").read_text(encoding="utf8"))
+            prom_url = initial_prometheus_url()
             for kind, items in defaults.items():
                 for item in items:
                     if not db.get(kind, item["id"]):
+                        if kind == "settings" and item["id"] == "prometheus" and prom_url:
+                            item.update(enabled=True, url=prom_url)
                         db.put(kind, item)
             db.log("初始化", "Watchtower", "已加载默认模板")
         if not db.get("settings", "python-v1"):

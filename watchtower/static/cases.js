@@ -13,9 +13,11 @@ teststeps:
 const bjTime = t => t ? new Date(t).toLocaleString('sv-SE',{timeZone:'Asia/Shanghai'}) : '—';
 const runnerCase = s => s.engine==='httprunner';
 function caseButton(a,id,label,icon,style=''){
+ if(auth.viewer&&!['list','detail'].includes(a))return '';
  return `<button type="button" class="button ${style}" data-case="${a}" data-key="${esc(id)}" title="${esc(label)}">${icon?ico(icon):''}${esc(label)}</button>`;
 }
 function caseSwitch(s){
+ if(auth.viewer)return '<span class="tag '+(s.enabled?'tag-green':'')+'">'+(s.enabled?'已启用':'已禁用')+'</span>';
  return `<button type="button" role="switch" aria-label="${s.enabled?'禁用':'启用'}自动执行" aria-checked="${!!s.enabled}" title="${s.enabled?'禁用':'启用'}自动执行" class="switch ${s.enabled?'on':''}" data-case="toggle" data-key="${esc(s.id)}"></button>`;
 }
 function frequency(s){
@@ -36,7 +38,7 @@ function servicesPage(){
  <td>${caseSwitch(s)}</td><td>${period(s)}<div class="name-sub">${frequency(s)}</div></td>
  <td>${status(s.status)}${s.failedStep?`<div class="fault">${esc(s.failedStep)}</div>`:'' }<div class="name-sub">${s.lastProbe?bjTime(s.lastProbe).slice(5)+' · '+Number(s.latency)+' ms':'—'}</div></td>
  <td class="mono">${s.enabled?(s.nextRunAt?bjTime(s.nextRunAt).slice(5):'等待调度'):'已禁用'}</td>
- <td><div class="data-actions">${caseButton('run',s.id,'执行','play','button-small button-soft')}${caseButton('edit',s.id,'编辑','edit','button-small')}${caseButton('runs',s.id,'记录','history','button-small')}<button class="button button-small" data-probe-rule="${esc(s.id)}">＋ 规则</button>${caseButton('delete',s.id,'删除','','button-small button-danger')}</div></td></tr>`).join('');
+ <td><div class="data-actions">${caseButton('run',s.id,'执行','play','button-small button-soft')}${caseButton('edit',s.id,'编辑','edit','button-small')}${caseButton('runs',s.id,'记录','history','button-small')}${auth.viewer?caseButton('detail',s.id,'详情','layers','button-small'):`<button class="button button-small" data-probe-rule="${esc(s.id)}">＋ 规则</button>`}${caseButton('delete',s.id,'删除','','button-small button-danger')}</div></td></tr>`).join('');
  return head('BUSINESS PROBES','业务探测',`共 ${services.length} 条用例 · ${n} 条已启用自动执行 · 北京时间`,
  caseButton('new-http','','添加 HTTP','plus')+caseButton('new','','新建 HttpRunner 用例','plus','button-primary'))+
  `<section class="card manager-panel"><div class="toolbar"><input class="search" id="searchInput" aria-label="搜索用例" placeholder="搜索用例、分组或地址" value="${esc(searchTerm)}"><span class="case-note">点击用例名称查看详情</span></div>
@@ -54,16 +56,16 @@ function caseDetail(s){
  const hist=caseView==='runs', id=s.id;
  const actions=caseButton('edit',id,'编辑','edit')+(runnerCase(s)?caseButton('validate',id,'验证','check'):'')+caseButton('run',id,'执行','play','button-primary');
  const info=[
- ['自动执行',caseSwitch(s)+' '+(s.enabled?'已启用':'已禁用')],['执行时段',period(s)],['执行间隔',frequency(s)],['下次执行',s.enabled?bjTime(s.nextRunAt):'—'],
+ ['自动执行',caseSwitch(s)+(auth.viewer?'':s.enabled?' 已启用':' 已禁用')],['执行时段',period(s)],['执行间隔',frequency(s)],['下次执行',s.enabled?bjTime(s.nextRunAt):'—'],
  ['业务分组',esc(s.group||'未分组')],['关联告警规则',ruleLinks(s)],['用例通知',associatedRules(s).some(r=>r.enabled)?'由已启用的规则接管':routeSummary(s.channelIds)],['创建时间',bjTime(s.createdAt)],['更新时间',bjTime(s.updatedAt)],
  ['最近结果',status(s.status)],['最近执行',bjTime(s.lastProbe)],['耗时',s.lastProbe?Number(s.latency)+' ms':'—']];
- if(!runnerCase(s))info.push(['请求超时',Number(s.timeout||5000)+' ms']);
+ if(!auth.viewer&&!runnerCase(s))info.push(['请求超时',Number(s.timeout||5000)+' ms']);
  return caseButton('list','','← 返回业务探测','','button-small')+
  head(runnerCase(s)?'HTTPRUNNER / 测试用例详情':'HTTP / 探测详情',esc(s.name),esc(s.description||'时间均为北京时间'),actions)+
  `<div class="case-tabs">${caseButton('detail',id,'用例详情','layers',hist?'':'button-soft') }${caseButton('runs',id,'执行记录','history',hist?'button-soft':'')}</div>
  ${hist?recordsPanel():`<section class="card case-box"><h3>基本信息</h3><div class="case-info">${info.map(([k,v])=>`<div><small>${k}</small>${v}</div>`).join('')}</div>
  ${s.error?`<p class="case-error">${s.failedStep?`<strong>失败步骤　${esc(s.failedStep)}</strong><br>${esc(s.error)}`:esc(s.testOutput||s.error)}</p>`:''}</section>
- ${runnerCase(s)?caseCode(s.testYaml||'',false):`<div class="card case-box"><h3>HTTP 请求</h3><b>${esc(s.method||'GET')}</b>　${esc(s.url)}　·　预期 HTTP ${Number(s.expectedStatus||200)}</div>`}`}`;
+ ${auth.viewer?'':runnerCase(s)?caseCode(s.testYaml||'',false):`<div class="card case-box"><h3>HTTP 请求</h3><b>${esc(s.method||'GET')}</b>　${esc(s.url)}　·　预期 HTTP ${Number(s.expectedStatus||200)}</div>`}`}`;
 }
 function caseEditor(old){
  const s=old||{engine:caseEngine,intervalSeconds:1800,windowStart:'06:30',windowEnd:'22:30',channelIds:[]};
@@ -112,6 +114,7 @@ function bindCases(){
 document.addEventListener('click',async e=>{
  const el=e.target.closest('[data-case]');
  if(!el)return;
+ if(auth.viewer&&!['list','detail'].includes(el.dataset.case))return;
  const a=el.dataset.case,id=el.dataset.key,s=services.find(x=>x.id===id),url='/services/'+encodeURIComponent(id);
  try{
   if(a==='delete')return askDelete(s.name+'（含执行记录）',()=>api(url,{method:'DELETE'}));
@@ -138,6 +141,7 @@ document.addEventListener('click',async e=>{
  }catch(err){el.disabled=false;if(a==='run')el.textContent='执行';toast(err.message,true)}
 });
 setInterval(async()=>{
+ if(!auth.user)return;
  if(page!=='services'||caseView==='edit'||$('#recordSearch')===document.activeElement||$('[data-log]:checked')||$('#modalBackdrop')||$('#searchInput')===document.activeElement||$('[data-case]:disabled'))return;
  const before=caseView;
  try{

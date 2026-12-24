@@ -12,7 +12,27 @@
 | MySQL | `203.0.113.10:3306/watchalert`，凭据在 `/opt/watch/mysql.json` |
 | Prometheus | 服务器本机 `http://127.0.0.1:9091`，数据源配置保存在应用数据库 |
 
-应用目录、虚拟环境、运行时、数据库及凭据不应放入源码提交或发布包。`/opt/watch/mysql.json` 由 `root:watchalert` 管理，权限为 `0640`。平台的用户资料页目前不提供登录认证；实例入口应保留来源限制，外部网络访问须经过受信任的 HTTPS 身份认证代理。
+应用目录、虚拟环境、运行时、数据库及凭据不应放入源码提交或发布包。`/opt/watch/mysql.json` 由 `root:watchalert` 管理，权限为 `0640`。平台内置登录和角色权限。入口仍应保留来源限制，远程登录请使用受信任的 HTTPS 代理。
+
+## 初始化管理员与恢复密码
+
+以下命令适用于手工部署的 MySQL 实例。使用单文件或压缩包安装时，请改用 [Linux 部署手册](deploy/linux/README.md)中加载 `watchtower.env` 的命令。命令行与应用进程必须使用同一数据库，否则页面无法识别初始化码。
+
+安装完成或从无登录的旧版本升级后，若首页提示「创建首位管理员」，在服务器终端生成初始化码。将最新的码在 15 分钟内填入页面，设置姓名、用户名和密码。平台没有默认密码。完成初始化后不能再生成初始化码。
+
+```bash
+cd /opt/watch/python
+sudo -u watchalert env WATCH_MYSQL_FILE=/opt/watch/mysql.json /opt/watch/.venv/bin/python -B -m watchtower.auth setup-code
+```
+
+在「用户与权限」给需要登录的旧版用户补填用户名和密码，检查账号状态和角色。会话最长 12 小时。若忘记管理员密码，把 `USERNAME` 换成启用中的管理员用户名，按提示输入两次新密码。重置会让该账号的所有会话失效。
+
+```bash
+cd /opt/watch/python
+sudo -u watchalert env WATCH_MYSQL_FILE=/opt/watch/mysql.json /opt/watch/.venv/bin/python -B -m watchtower.auth reset-password USERNAME
+```
+
+手工部署的 Nginx 应校验浏览器原始 Host、Origin 和可信来源，并通过 `proxy_set_header Host $http_host` 保留主机及端口，使用 `proxy_set_header X-Forwarded-Proto $scheme` 传递真实协议。仅信任来自本机代理的转发头。HTTPS 入口可在 `watchalert.service` 的 `[Service]` 段设置 `Environment=WATCH_COOKIE_SECURE=1`，执行 `systemctl daemon-reload` 和 `systemctl restart watchalert` 后仅通过 HTTPS 发送登录 Cookie。
 
 ## 检查服务
 
@@ -20,10 +40,11 @@
 systemctl status watchalert watchalert-web --no-pager
 journalctl -u watchalert -n 60 --no-pager
 curl -fsS http://127.0.0.1:18082/api/health
+curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:18082/api/overview
 curl -fsSG http://127.0.0.1:9091/api/v1/query --data-urlencode 'query=up'
 ```
 
-健康接口应返回 `status=UP` 与 `database=MySQL`。Prometheus 是独立服务，另用其查询 API 检查。单个应用数据库仅运行一个启用后台任务的应用进程，以免重复探测和通知。
+匿名健康接口应返回 `status=UP` 与 `database=MySQL`。未登录访问大屏 API 应返回 `401`。登录后确认可访问大屏，退出后应重新出现登录页。Prometheus 是独立服务，另用其查询 API 检查。单个应用数据库仅运行一个启用后台任务的应用进程，以免重复探测和通知。
 
 ## 变更提醒
 

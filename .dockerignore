@@ -1,0 +1,16 @@
+**
+!Dockerfile
+!requirements.txt
+!dist/
+dist/*
+!dist/watchtower-linux-x86_64.tar.gz
+!dist/watchtower-linux-x86_64.tar.gz.sha256
+!watchtower/
+watchtower/*
+!watchtower/*.py
+!watchtower/defaults.json
+!watchtower/static/
+watchtower/static/*
+!watchtower/static/index.html
+!watchtower/static/*.js
+!watchtower/static/*.css

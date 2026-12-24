@@ -11,7 +11,7 @@ from watchtower.db import Store
 
 
 def request(actor="测试者"):
-    return Request({"type": "http", "headers": [(b"x-actor", actor.encode())]})
+    return Request({"type": "http", "state": {"user": {"username": actor}}})
 
 
 class InfrastructureTests(unittest.TestCase):

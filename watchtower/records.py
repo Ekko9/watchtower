@@ -52,7 +52,7 @@ def _delete(request, kind, key, body):
             raise HTTPException(409, "记录已变更或不属于当前列表，请刷新后重试")
         db.execute("DELETE" + scope, *params, *ids)
         db.log("删除记录", subject, f"共 {count} 条，ID " + ",".join(map(str, ids)),
-               request.headers.get("X-Actor", "平台管理员")[:100])
+               request.state.user["username"])
         return {"deleted": count}
 
 

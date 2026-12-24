@@ -10,3 +10,7 @@
 *.sql text eol=lf
 *.sh text eol=lf
 *.ps1 text eol=crlf
+Dockerfile text eol=lf
+*.sha256 text eol=lf
+*.tar.gz binary
+*.run binary

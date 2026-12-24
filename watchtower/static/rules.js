@@ -16,6 +16,7 @@ function associatedRules(s){
  return rules.filter(r=>r.type==='probe'&&(r.serviceId===s.id||r.serviceId==='*'));
 }
 function ruleLinks(s){
+ if(auth.viewer)return associatedRules(s).map(r=>esc(r.name)+' · '+(r.enabled?'已启用':'已停用')).join('<br>')||'未关联';
  const entries=associatedRules(s).map(r=>`<button type="button" class="case-link" data-action="edit-rule" data-id="${esc(r.id)}">${esc(r.name)} · ${r.enabled?'已启用':'已停用'}</button>`).join('<br>');
  return (entries?entries+'<br>':'')+`<button type="button" class="case-link" data-probe-rule="${esc(s.id)}">＋ 关联新规则</button>`;
 }
@@ -70,8 +71,8 @@ function rulesView(){
  }).join('');
  const groupCards=templates.map(t=>ruleTemplateCard(t,false)).join('');
  return `<section class="rules-workspace">
-  <header class="rules-hero"><div><div class="rules-eyebrow">WATCHTOWER / ALERT RULES</div><h1>告警规则</h1><p>选择监控对象，设定触发条件，再指定接收告警的渠道。</p></div><button class="button rule-new-button" data-action="new-rule">＋ 创建规则</button></header>
-  <div class="rule-stats"><div><span>全部规则</span><b>${rules.length}</b><small>可随时编辑</small></div><div><span>已启用</span><b>${active}</b><small>按条件自动评估</small></div><div><span>业务探测规则</span><b>${probe}</b><small>统计用例连续失败次数</small></div><div class="rule-stat-tip"><b>通知渠道可以在规则中选择</b><small>支持同时发送到多个渠道，也可设为仅记录。</small><button data-go="channels">管理渠道 →</button></div></div>
+  <header class="rules-hero"><div><div class="rules-eyebrow">WATCHTOWER / ALERT RULES</div><h1>告警规则</h1><p>${auth.viewer?'查看监控对象、触发条件和规则运行状态。':'选择监控对象，设定触发条件，再指定接收告警的渠道。'}</p></div><button class="button rule-new-button" data-action="new-rule">＋ 创建规则</button></header>
+  <div class="rule-stats"><div><span>全部规则</span><b>${rules.length}</b><small>${auth.viewer?'只读':'可随时编辑'}</small></div><div><span>已启用</span><b>${active}</b><small>按条件自动评估</small></div><div><span>业务探测规则</span><b>${probe}</b><small>统计用例连续失败次数</small></div><div class="rule-stat-tip"><b>通知渠道可以在规则中选择</b><small>支持同时发送到多个渠道，也可设为仅记录。</small><button data-go="channels">管理渠道 →</button></div></div>
   <section class="rule-template-section"><div class="rule-section-head"><div><span class="rules-kicker">START WITH A TEMPLATE</span><h2>从模板快速创建</h2><p>Prometheus 基础指标模板已预填查询表达式，创建时通常只需修改阈值和通知渠道。</p></div><button class="rule-custom-link" data-rule-template="custom">自定义 PromQL →</button></div>
    <div class="rule-template-grid">${groupCards}</div>
   </section>

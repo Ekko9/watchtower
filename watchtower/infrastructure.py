@@ -70,7 +70,7 @@ _CACHE: tuple[float, tuple[Any, ...], dict[str, Any]] | None = None
 
 
 def _actor(request: Request) -> str:
-    return request.headers.get("X-Actor", "平台管理员")[:100]
+    return request.state.user["username"]
 
 
 def _copy_template(item: dict[str, Any]) -> dict[str, Any]:

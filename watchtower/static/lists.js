@@ -22,7 +22,7 @@ function recordsPage(){
 function recordsPanel(){
  return `<section class="card manager-panel" id="recordPanel"><div class="toolbar">
  <input class="search" id="recordSearch" placeholder="搜索时间、操作或详情" aria-label="搜索记录" value="${esc(searchTerm)}">
- <button class="button button-danger" disabled id="deleteChecked">删除所选</button></div><div id="recordRows">正在读取记录…</div></section>`;
+ ${auth.admin?'<button class="button button-danger" disabled id="deleteChecked">删除所选</button>':''}</div><div id="recordRows">正在读取记录…</div></section>`;
 }
 let logTimer, logRequest=0;
 async function fetchRecords(){
@@ -32,7 +32,7 @@ async function fetchRecords(){
  const url=run?'/services/'+encodeURIComponent(caseId)+'/runs':audit?'/audit':'/notifications';
  const seq=++logRequest;
  const remove=$('#deleteChecked');
- remove.disabled=true;
+ if(remove)remove.disabled=true;
  box.inert=true;
  try{
   const result=await api(url+'?'+new URLSearchParams({page:pageNumber,pageSize,q:searchTerm}));
@@ -43,12 +43,13 @@ async function fetchRecords(){
   const rows=result.items.map(row=>{
    const cols=run?[bjTime(row.started),esc(row.source),status(row.status),Number(row.latency)+' ms',bjTime(row.finished),esc(row.detail||(row.http_status?'HTTP '+row.http_status:'—'))]:
     [bjTime(row.at),esc(row.actor),esc(row.action),esc(row.subject),esc(row.detail)];
-   return `<tr><td><input type="checkbox" data-log="${row.id}" aria-label="选择记录 ${row.id}"></td>
+   return `<tr>${remove?`<td><input type="checkbox" data-log="${row.id}" aria-label="选择记录 ${row.id}"></td>`:''}
     ${cols.map((v,i)=>`<td class="${i===cols.length-1?'log-detail':''} ${run&&row.status==='异常'&&i===5?'fault':''}">${v}</td>`).join('')}
-    <td><button class="button button-small button-danger" data-remove-log="${row.id}">删除</button></td></tr>`;
+    ${remove?`<td><button class="button button-small button-danger" data-remove-log="${row.id}">删除</button></td>`:''}</tr>`;
   }).join('');
-  box.innerHTML=`<div class="log-scroll"><table class="data"><thead><tr><th><input type="checkbox" aria-label="选择本页" id="checkPage"></th>${heads.map(h=>'<th>'+h+'</th>').join('')}<th>管理</th></tr></thead>
-   <tbody>${rows||`<tr><td class="empty-table" colspan="${heads.length+2}">暂无匹配记录</td></tr>`}</tbody></table></div>${pagination(result.total)}`;
+  box.innerHTML=`<div class="log-scroll"><table class="data"><thead><tr>${remove?'<th><input type="checkbox" aria-label="选择本页" id="checkPage"></th>':''}${heads.map(h=>'<th>'+h+'</th>').join('')}${remove?'<th>管理</th>':''}</tr></thead>
+   <tbody>${rows||`<tr><td class="empty-table" colspan="${heads.length+(remove?2:0)}">暂无匹配记录</td></tr>`}</tbody></table></div>${pagination(result.total)}`;
+  if(!remove)return;
   const all=$('#checkPage'),boxes=[...box.querySelectorAll('[data-log]')];
   const selection=()=>boxes.filter(b=>b.checked).map(b=>Number(b.dataset.log));
   const confirm=ids=>askDelete(title+' · '+ids.length+' 条'+(run?'': '（同步删除对应审计及通知记录）'),()=>api(url,{method:'DELETE',body:JSON.stringify({ids})}));
@@ -80,7 +81,7 @@ document.addEventListener('change',e=>{
 document.addEventListener('input',e=>{
  if(e.target.id!=='recordSearch')return;
  searchTerm=e.target.value;pageNumber=1;logRequest++;
- $('#recordRows').inert=true;$('#deleteChecked').disabled=true;
+ $('#recordRows').inert=true;if($('#deleteChecked'))$('#deleteChecked').disabled=true;
  clearTimeout(logTimer);
  logTimer=setTimeout(fetchRecords,230);
 });

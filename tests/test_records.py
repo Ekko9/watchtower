@@ -11,7 +11,8 @@ from watchtower.db import Store
 
 
 def make_request(actor="records-test"):
-    return Request({"type": "http", "headers": [(b"x-actor", actor.encode("utf8"))]})
+    return Request({"type": "http", "headers": [(b"x-actor", b"ignored")],
+                    "state": {"user": {"username": actor, "role": "管理员"}}})
 
 
 class RecordsTests(unittest.TestCase):

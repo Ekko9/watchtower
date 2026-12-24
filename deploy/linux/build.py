@@ -388,7 +388,7 @@ def build_archive():
 
     digest = sha256_file(out)
     (out.parent / (out.name + ".sha256")).write_text(
-        digest + "  " + out.name + "\n", encoding="ascii"
+        digest + "  " + out.name + "\n", encoding="ascii", newline="\n"
     )
     print(out, out.stat().st_size, digest)
 
@@ -403,7 +403,7 @@ def build_archive():
             shutil.copyfileobj(source, run)
     single_digest = sha256_file(single)
     single.with_suffix(".run.sha256").write_text(
-        single_digest + "  " + single.name + "\n", encoding="ascii"
+        single_digest + "  " + single.name + "\n", encoding="ascii", newline="\n"
     )
     for name in ("README.md", "init_mysql.sql"):
         source = (LINUX / name).read_bytes()

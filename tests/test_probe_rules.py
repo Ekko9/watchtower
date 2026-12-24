@@ -14,7 +14,7 @@ from watchtower.db import initialize, transaction
 class ProbeRuleTests(unittest.TestCase):
     def setUp(self):
         tmp = self.enterContext(tempfile.TemporaryDirectory())
-        self.enterContext(patch.dict(os.environ, WATCH_MYSQL_FILE="", WATCH_SQLITE=tmp + "/db"))
+        self.enterContext(patch.dict(os.environ, WATCH_DB_TYPE="sqlite", WATCH_PROMETHEUS_URL="", WATCH_SQLITE=tmp + "/db"))
         initialize()
         self.epoch = datetime(2026, 1, 1, tzinfo=timezone.utc)
         self.service = dict(id="app", name="测试业务", status="待探测", enabled=True,

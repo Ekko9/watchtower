@@ -1,0 +1,91 @@
+/* The login form and authenticated pages share the same theme. */
+#authGate {
+  min-height:100vh;min-height:100dvh;display:grid;grid-template-rows:auto 1fr;
+  padding:clamp(18px,3.5vw,48px);
+  background:radial-gradient(ellipse at 50% 35%,var(--wt-tint),transparent 65%),
+    radial-gradient(circle,color-mix(in srgb,var(--wt-control) 38%,transparent) 1px,transparent 1px) 0 0/24px 24px,
+    var(--wt-bg);
+}
+.auth-head {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.auth-head .brand {padding:0}
+.auth-card,#passwordDialog {
+  width:min(100%,430px);margin:auto;
+  background:var(--wt-surface);border:1px solid var(--wt-border);color:var(--wt-text);
+  border-radius:20px;padding:clamp(24px,3vw,38px);
+  box-shadow:0 18px 72px rgb(16 56 62 / 9%),0 4px 14px rgb(16 56 62 / 4%);
+}
+.auth-card {align-self:center;margin-block:32px max(32px,8vh);overflow:hidden}
+.auth-signal {display:block;color:var(--wt-accent);width:100%;margin:0 auto 22px}
+.auth-card h1,#passwordDialog h2 {
+  margin:0;line-height:1.3;font-size:clamp(23px,2vw,26px);font-weight:750;
+}
+.auth-card h1,#authIntro {text-align:center}
+#authIntro,#passwordForm>p:not(.auth-error) {
+  color:var(--wt-muted);line-height:1.65;margin:10px 0 0;font-size:14px;overflow-wrap:anywhere;
+}
+#authGate [hidden],.nav [hidden],body:not(.is-admin) .admin-only {display:none!important}
+.auth-label {display:block;font-size:14px;font-weight:600;margin:18px 0 0}
+.auth-label input {
+  display:block;margin-top:8px;width:100%;height:44px;padding:0 13px;
+  border:1px solid var(--wt-control);border-radius:9px;color:var(--wt-text);
+  background:var(--wt-surface);outline:none;font-size:14px;font-weight:400;
+}
+#authSubmit,#authRetry {width:100%;height:44px;font-size:15px;margin-top:24px}
+:is(.auth-card,#passwordDialog) .button:disabled {cursor:wait;opacity:.65}
+#usernameHint,.setup-guide {display:block;color:var(--wt-muted);font-size:12px;line-height:1.6;margin-top:7px}
+.setup-guide summary {cursor:pointer;color:var(--wt-accent);font-size:13px;width:fit-content}
+.setup-guide code {
+  display:block;padding:9px 10px;border-radius:7px;background:var(--wt-soft);
+  color:var(--wt-secondary);overflow-wrap:anywhere;user-select:all;
+}
+.auth-error {font-size:13px;color:var(--wt-danger);margin:14px 0 0;line-height:1.55;overflow-wrap:anywhere}
+.auth-error:empty {display:none}
+@media(min-width:640px) {
+  #authGate.is-setup .auth-card {width:min(100%,536px);padding:28px 32px;margin-block:24px}
+  #authGate.is-setup .auth-signal {width:80%;margin-bottom:15px}
+  #authGate.is-setup #authForm {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px}
+  #authGate.is-setup #setupFields {display:contents}
+  #authGate.is-setup :is(#setupFields label:first-child,.setup-guide,#usernameHint,#authError,#authSubmit) {
+    grid-column:1 / -1;
+  }
+}
+#passwordDialog {width:min(92vw,420px);padding:26px}
+#passwordDialog::backdrop {background:var(--wt-backdrop);backdrop-filter:blur(4px)}
+#passwordForm footer {margin-top:25px;display:flex;gap:9px;justify-content:flex-end}
+
+.profile-name,#accountMenu summary [data-user-name] {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.profile .avatar {flex:none}
+#accountMenu {position:relative}
+#accountMenu summary {
+  display:flex;align-items:center;gap:8px;list-style:none;cursor:pointer;padding:4px 6px 4px 3px;
+  color:var(--wt-text);font-size:13px;max-width:180px;border-radius:10px;
+}
+#accountMenu summary::-webkit-details-marker {display:none}
+#accountMenu .avatar {display:grid;flex:none;height:28px;width:28px}
+#accountMenu[open] summary,#accountMenu summary:hover,.account-popup button:hover {background:var(--wt-hover)}
+.account-popup {
+  position:absolute;right:0;top:calc(100% + 9px);width:210px;
+  background:var(--wt-surface);border:1px solid var(--wt-border);border-radius:12px;
+  padding:14px 7px 7px;box-shadow:0 10px 42px rgb(0 0 0 / 14%);overflow-wrap:anywhere;
+}
+.account-popup strong {padding:0 9px}
+.account-popup div {padding:5px 9px 11px;margin-bottom:6px;font-size:12px;color:var(--wt-muted);border-bottom:1px solid var(--wt-border)}
+.account-popup button {display:block;padding:9px;text-align:left;font-size:13px;width:100%;color:var(--wt-text);background:transparent;border:0;border-radius:7px}
+.account-popup button[data-logout] {color:var(--wt-danger)}
+#editForm .field :is(input,select):disabled {color:var(--wt-muted);background:var(--wt-soft);opacity:1;cursor:not-allowed}
+body.is-viewer :is([data-go="channels"],[data-action="ack"],[data-action="middleware-new"],
+ [data-middleware="edit"],[data-middleware="delete"],[data-probe-rule],
+ [data-action="new-rule"],.rule-template-section,.rule-row-actions,[data-rule-template],.rule-empty small) {display:none!important}
+body.is-viewer [data-middleware="toggle"] {pointer-events:none}
+@media(max-width:760px) {
+  #accountMenu summary {padding:0}
+  #accountMenu summary span:not(.avatar) {display:none}
+  .auth-card {margin-block:24px}
+  .auth-label input {font-size:16px}
+}
+@media(max-width:380px) {
+  #authGate {padding:12px}
+  .auth-head .brand-sub {display:none}
+  .auth-head .brand-name {font-size:13px}
+  .auth-card {padding:23px 18px}
+}

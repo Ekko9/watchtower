@@ -19,3 +19,8 @@ __pycache__/
 .env
 *.sqlite3*
 *.cnf
+
+# Local Compose credentials and generated Docker releases
+mysql.json
+/dist/docker/
+/dist/watchtower-docker-*.tar.gz*
