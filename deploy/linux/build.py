@@ -323,6 +323,25 @@ def package_root_readme(data):
     )
 
 
+def package_dist_readme(data):
+    """Adjust the installer guide copy published next to the release files."""
+    return (
+        data.decode("utf-8")
+        .replace("(../../docs/USER_GUIDE.md)", "(../docs/USER_GUIDE.md)")
+        .replace("(../../DEPLOYMENT.md)", "(../DEPLOYMENT.md)")
+        .encode("utf-8")
+    )
+
+
+def package_app_readme(data):
+    """Keep release downloads usable from the installed copy of the main README."""
+    return re.sub(
+        r"\]\(dist/([^)]+)\)",
+        r"](https://github.com/Ekko9/watchtower/blob/main/dist/\1)",
+        data.decode("utf-8"),
+    ).encode("utf-8")
+
+
 def build_archive():
     cache = CACHE
     runtime = cache / "python.tar.gz"
@@ -359,6 +378,8 @@ def build_archive():
             data = path.read_bytes()
             if name == "README.md":
                 data = package_root_readme(data)
+            elif name == "app/README.md":
+                data = package_app_readme(data)
             if not name.endswith((".whl", ".tar.gz")):
                 data = data.replace(b"\r\n", b"\n")
             manifest.append(sha256_bytes(data) + "  " + name + "\n")
@@ -387,7 +408,7 @@ def build_archive():
     for name in ("README.md", "init_mysql.sql"):
         source = (LINUX / name).read_bytes()
         if name == "README.md":
-            source = package_root_readme(source).replace(b"\r\n", b"\n")
+            source = package_dist_readme(source).replace(b"\r\n", b"\n")
         (DIST / name).write_bytes(source)
     print(single, single.stat().st_size, single_digest)
 

@@ -1,6 +1,6 @@
 # Watchtower Linux 一键部署
 
-这是全新 Linux 安装包的操作说明。完整告警配置、Prometheus、中间件和 HttpRunner 页面操作见[平台使用手册](app/docs/USER_GUIDE.md)，安装后也可阅读应用目录中的 `docs/USER_GUIDE.md`；现有手工部署实例的配置见[部署环境说明](app/DEPLOYMENT.md)。
+这是全新 Linux 安装包的操作说明。完整告警配置、Prometheus、中间件和 HttpRunner 页面操作见[平台使用手册](../docs/USER_GUIDE.md)，安装后也可阅读应用目录中的 `docs/USER_GUIDE.md`；现有手工部署实例的配置见[部署环境说明](../DEPLOYMENT.md)。
 
 **推荐使用单文件版**。把 `watchtower-linux-x86_64.run` 上传到服务器，进入文件所在目录，运行下面一条命令。root 用户可省略 sudo。脚本会自动解压、校验并注册开机自启服务。
 
@@ -81,7 +81,7 @@ journalctl -u watchalert -n 60 --no-pager
 - 新机入口由 watchalert.service 管理。/opt/watch/watchtower.env 保存 WATCH_BIND、WATCH_PORT、WATCH_ALLOWED 和数据库路径。修改后使用 sudo systemctl restart watchalert。仅本机访问时绑定 127.0.0.1，授权外部 IPv4 时设置 WATCH_BIND=0.0.0.0 并将具体授权地址加入 WATCH_ALLOWED，保留 127.0.0.1/32。
 - SQLite 持久化在 /opt/watch/data/watchtower.sqlite3，MySQL 配置在 /opt/watch/mysql.json。配置文件和备份仅限管理员及必要的服务账号读取。
 - 新机默认直接提供受限 HTTP 入口。需要代理时可用 --port 18082 --allow 127.0.0.1 安装，参考 nginx.conf.example，修改示例地址后验证代理配置。跨网访问请在代理配置 HTTPS 与身份认证。
-- 此安装包由 `watchalert.service` 直接提供受限入口。已部署的独立 Nginx 和 18082 端口属于旧手工部署布局，升级前先查看应用目录中的 `DEPLOYMENT.md`。
+- 此安装包由 `watchalert.service` 直接提供受限入口。已部署的独立 Nginx 和 18082 端口属于旧手工部署布局，升级前先查看根目录 `DEPLOYMENT.md`。
 
 ## 升级与失败恢复
 

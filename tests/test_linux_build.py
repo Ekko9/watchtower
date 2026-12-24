@@ -147,6 +147,23 @@ class LinuxBuildTests(unittest.TestCase):
         self.assertNotIn("(../../docs/USER_GUIDE.md)", packaged)
         self.assertNotIn("(../../DEPLOYMENT.md)", packaged)
 
+    def test_dist_readme_links_resolve_from_dist_directory(self):
+        source = (
+            "[平台使用手册](../../docs/USER_GUIDE.md)和"
+            "[部署环境说明](../../DEPLOYMENT.md)"
+        ).encode("utf-8")
+        packaged = BUILD.package_dist_readme(source).decode("utf-8")
+        self.assertIn("(../docs/USER_GUIDE.md)", packaged)
+        self.assertIn("(../DEPLOYMENT.md)", packaged)
+        self.assertTrue((BUILD.DIST / "../docs/USER_GUIDE.md").resolve().is_file())
+        self.assertTrue((BUILD.DIST / "../DEPLOYMENT.md").resolve().is_file())
+
+    def test_installed_readme_download_links_do_not_point_to_missing_app_dist(self):
+        readme = (BUILD.ROOT / "README.md").read_bytes()
+        packaged = BUILD.package_app_readme(readme).decode("utf-8")
+        self.assertNotRegex(packaged, r"\]\(dist/")
+        self.assertGreaterEqual(packaged.count("https://github.com/Ekko9/watchtower/blob/main/dist/"), 5)
+
     def test_bundle_manifest_helper_has_expected_payload(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

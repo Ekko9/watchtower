@@ -60,7 +60,7 @@ node_filesystem_size_bytes{mountpoint="/data"}
 
 ### 自定义大屏查询
 
-「自定义大屏 PromQL」可分别覆盖 CPU、内存和 P95 延迟查询。CPU 和内存返回的多条时序会取平均值；P95 延迟单位为秒并在大屏显示为毫秒。留空时使用内置查询。磁盘查询当前使用内置文件系统表达式。
+「自定义大屏 PromQL」可分别覆盖 CPU 和内存查询。CPU 和内存返回的多条时序会取平均值，可在查询表达式中先筛选实例。大屏接口延迟读取 HttpRunner 执行历史，不使用 Prometheus 查询。Prometheus P95 告警规则是独立功能，需采集 `http_request_duration_seconds_bucket` 指标。磁盘查询当前使用内置文件系统表达式。
 
 ## 4. 中间件发现与模板
 
@@ -153,14 +153,19 @@ Prometheus 指标规则按查询返回的各条时序分别评估。默认目标
 config:
   name: 示例服务健康检查
   base_url: https://api.example.invalid
+  verify: true
+  headers:
+    Accept: application/json
   variables:
     session_id: ${get_uuid()}
 
 teststeps:
   - name: 检查健康接口
+    variables:
+      endpoint: /health
     request:
       method: GET
-      url: /health
+      url: $endpoint
       timeout: 5
     validate:
       - eq: [status_code, 200]
@@ -168,6 +173,14 @@ teststeps:
 ```
 
 每个步骤都要有请求和至少一条断言。可按 HttpRunner 语义使用 `config.variables`、步骤级 `variables`、`extract`、`retry`、`retry_interval` 和断言。提取响应字段后，可在后续步骤引用变量，例如先提取 `token: body.token`，再使用 `${token}`。响应体 JSON 路径可用 `body.token` 或 `$.token`。平台提供 `get_uuid()`，同一个变量可跨步骤复用；每次执行重新生成 UUID。内置 HttpRunner 函数是否可用取决于当前打包的 HttpRunner 环境。
+
+**升级已有用例时，请先检查请求头和证书设置。** 旧版本会忽略以下部分配置，新版本会在手动和定时探测中执行它们。
+
+| 配置项 | 生效范围 |
+| --- | --- |
+| `config.variables` 和步骤的 `variables` | 用例变量可供多个步骤使用。步骤变量用于本步，例如上面示例中的 `$endpoint`。需要传给后续步骤的响应字段用 `extract` 提取。 |
+| `config.headers` 和 `request.headers` | 全局请求头发往该用例的每个请求。单步请求头覆盖同名全局值，名称忽略大小写。用例访问多个域名时，请只在需要认证的步骤填写认证头。 |
+| `config.verify` 和 `request.verify` | 默认校验 HTTPS 证书。请求级设置优先于用例设置，值使用不带引号的 `true` 或 `false`。`false` 会跳过证书校验，生产环境请使用受信任的证书并保留校验。 |
 
 当前执行器对用例结构、字段和断言格式进行校验，并在隔离子进程中执行。若 YAML 含执行器不支持的字段、函数或断言，验证或执行记录会给出错误；请按提示修正，再手动运行确认。
 

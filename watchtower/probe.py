@@ -73,6 +73,10 @@ def check_case(text):
     named(cfg, "name", "config")
     if not isinstance(cfg.get("variables", {}), dict) or not isinstance(cfg.get("base_url", ""), str):
         raise ValueError("请检查 config.variables 和 base_url")
+    if not isinstance(cfg.get("headers", {}), dict):
+        raise ValueError("config.headers 应为对象")
+    if type(cfg.get("verify", True)) is not bool:
+        raise ValueError("config.verify 应为 true 或 false")
     steps = case.get("teststeps")
     if not isinstance(steps, list) or not 1 <= len(steps) <= 25:
         raise ValueError("teststeps 应包含 1 到 25 个步骤")
@@ -92,6 +96,10 @@ def check_case(text):
         for key in ("headers", "params"):
             if not isinstance(req.get(key, {}), dict):
                 raise ValueError(where + " " + key + " 应为对象")
+        if "variables" in step and not isinstance(step["variables"], dict):
+            raise ValueError(where + " variables 应为对象")
+        if "verify" in req and type(req["verify"]) is not bool:
+            raise ValueError(where + " request.verify 应为 true 或 false")
         if not isinstance(step.get("extract", {}), dict):
             raise ValueError(where + " extract 应为对象")
         if "timeout" in req and (type(req["timeout"]) not in (int, float) or not 0 < req["timeout"] <= 300):
@@ -187,6 +195,10 @@ def execute(context):
 
     class ProbeSession(HttpSession):
         def request(self, method, url, **kwargs):
+            # HttpRunner 4.3.5 replaces request.verify with config.verify before
+            # calling the session. Restore the already-resolved per-step setting.
+            if "verify" in context:
+                kwargs["verify"] = context["verify"]
             try:
                 response = super().request(method, url, **kwargs)
                 # HttpRunner returns ApiResponse(status_code=0) for many transport errors.
@@ -199,14 +211,18 @@ def execute(context):
                 raise ValidationFailure(context["reason"]) from None
 
     class ProbeStep(Step):
-        def __init__(self, validation, index, source):
+        def __init__(self, validation, index, source, verify):
             super().__init__(validation)
-            self.index, self.source, self.attempt = index, source, 0
+            self.index, self.source, self.verify, self.attempt = index, source, verify, 0
 
         def run(self, runner):
             self.attempt += 1
             context.clear()
-            context.update(failedStep=step_label(self.index, self.source["name"]), attempt=self.attempt)
+            context.update(
+                failedStep=step_label(self.index, self.source["name"]),
+                attempt=self.attempt,
+                verify=self.verify,
+            )
             try:
                 return super().run(runner)
             except ValidationFailure:
@@ -231,18 +247,26 @@ def execute(context):
     config = case["config"]
     default_timeout = 30.0
     runner = HttpRunner().with_session(ProbeSession())
-    runner.config = Config(config["name"]).base_url(config.get("base_url","")).verify(True).variables(**config.get("variables",{}))
+    runner.config = Config(config["name"]).base_url(config.get("base_url","")).verify(config.get("verify", True)).variables(**config.get("variables",{}))
     runner.teststeps = []
     for index, step in enumerate(case["teststeps"], 1):
         context["failedStep"] = step_label(index, step["name"])
         req = step["request"]
         builder = RunRequest(step["name"])
+        if step.get("variables"):
+            builder = builder.with_variables(**step["variables"])
         if step.get("retry", 0):
             builder = builder.with_retry(step["retry"], step.get("retry_interval", 0))
         run = getattr(builder, req["method"].lower())(req["url"])
         run.set_timeout(float(req.get("timeout", default_timeout))).set_allow_redirects(bool(req.get("allow_redirects", False)))
         if "params" in req: run.with_params(**req["params"])
-        if "headers" in req: run.with_headers(**req["headers"])
+        if config.get("headers") or req.get("headers"):
+            # Header names are case-insensitive in HTTP. Merge with step headers
+            # taking precedence over common config headers.
+            from requests.structures import CaseInsensitiveDict
+            headers = CaseInsensitiveDict(config.get("headers", {}))
+            headers.update(req.get("headers", {}))
+            run.with_headers(**headers)
         if "cookies" in req: run.with_cookies(**req["cookies"])
         if "json" in req: run.with_json(req["json"])
         if "data" in req: run.with_data(req["data"])
@@ -262,7 +286,7 @@ def execute(context):
                 validate.assert_equal(args[0], None)
             else:
                 getattr(validate, "assert_" + CHECKS[op])(*args)
-        runner.teststeps.append(ProbeStep(validate, index, step))
+        runner.teststeps.append(ProbeStep(validate, index, step, req.get("verify", config.get("verify", True))))
     context.clear()
     runner.test_start()
     if not runner.get_summary().success:
